@@ -31,6 +31,11 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.slf4j.Logger;
+//TODO
+// Предметы:
+// Гравитационная перчатка
+// Элеткрический щит
+// Броня для замены mekasuit
 
 // The value here should match an entry in the META-INF/neoforge.mods.toml file
 @Mod(Moremekanism.MODID)
@@ -71,10 +76,6 @@ public class Moremekanism {
         ITEMS.register(modEventBus);
         // Register the Deferred Register to the mod event bus so tabs get registered
         CREATIVE_MODE_TABS.register(modEventBus);
-
-        // Register ourselves for server and other game events we are interested in.
-        // Note that this is necessary if and only if we want *this* class (Moremekanism) to respond directly to events.
-        // Do not add this line if there are no @SubscribeEvent-annotated functions in this class, like onServerStarting() below.
         NeoForge.EVENT_BUS.register(this);
 
         // Register the item to a creative tab
