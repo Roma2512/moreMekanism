@@ -54,7 +54,6 @@ public class NuclearBomb extends Block {
     private void destroyBlocksFromCenter(Level level, BlockPos center, int radius) {
         // Отдельные списки для жидкостей и обычных блоков
         List<BlockPos> fragileBlocks = new ArrayList<>();
-        List<BlockPos> grassBlocks = new ArrayList<>();      // блоки травы для удаления
         List<BlockPos> dirtToConvert = new ArrayList<>();    // дёрн для превращения в землю
         List<BlockDistance> blocksToDestroy = new ArrayList<>();
 
@@ -86,21 +85,13 @@ public class NuclearBomb extends Block {
                                 block == Blocks.FROSTED_ICE || block == Blocks.PACKED_ICE;
 
                         // Проверка на траву (все виды)
-                        boolean isGrass = block == Blocks.TALL_GRASS ||
+                        boolean isGrass = block == Blocks.SHORT_GRASS || block == Blocks.TALL_GRASS ||
                                 block == Blocks.FERN || block == Blocks.LARGE_FERN ||
-                                block == Blocks.SEAGRASS || block == Blocks.TALL_SEAGRASS ||
-                                block == Blocks.GRASS_BLOCK;  // дёрн (grass block)
+                                block == Blocks.SEAGRASS || block == Blocks.TALL_SEAGRASS;
 
-                        // Проверка на дёрн (травяной блок)
-                        boolean isGrassBlock = block == Blocks.GRASS_BLOCK;
-
-                        if (isWater || isLava || isLeaves || isSnow) {
+                        if (isWater || isLava || isLeaves || isSnow || isGrass) {
                             fragileBlocks.add(targetPos);
-                        } else if (isGrass) {
-                            // Если это трава - просто удаляем
-                            grassBlocks.add(targetPos);
-                        } else if (isGrassBlock) {
-                            // Если это дёрн - превращаем в землю
+                        } else if (block == Blocks.GRASS_BLOCK || block == Blocks.MYCELIUM) {
                             dirtToConvert.add(targetPos);
                         } else if (!state.isAir() && state.getDestroySpeed(level, targetPos) >= 0) {
                             if (explosionPowerAtDistance > blastResistance) {
@@ -130,21 +121,6 @@ public class NuclearBomb extends Block {
             }
         });
 
-        // Асинхронно удаляем траву
-        CompletableFuture<Void> grassFuture = CompletableFuture.runAsync(() -> {
-            for (BlockPos grassPos : grassBlocks) {
-                final BlockPos finalPos = grassPos;
-                net.minecraft.server.MinecraftServer server = level.getServer();
-                if (server != null) {
-                    server.execute(() -> {
-                        if (level.isLoaded(finalPos)) {
-                            level.setBlock(finalPos, Blocks.AIR.defaultBlockState(), 3);
-                        }
-                    });
-                }
-            }
-        });
-
         // Асинхронно превращаем дёрн в землю
         CompletableFuture<Void> dirtFuture = CompletableFuture.runAsync(() -> {
             for (BlockPos dirtPos : dirtToConvert) {
@@ -161,7 +137,7 @@ public class NuclearBomb extends Block {
         });
 
         // Ждём завершения всех трёх операций, затем начинаем разрушение обычных блоков
-        CompletableFuture.allOf(fragileBlocksFuture, grassFuture, dirtFuture).thenRunAsync(() -> {
+        CompletableFuture.allOf(fragileBlocksFuture, dirtFuture).thenRunAsync(() -> {
             int counter = 0;
             for (BlockDistance blockDistance : blocksToDestroy) {
                 final BlockPos finalPos = blockDistance.pos();
