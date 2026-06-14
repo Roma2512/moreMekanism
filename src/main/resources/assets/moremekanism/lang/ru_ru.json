@@ -1,6 +1,7 @@
 {
   "itemGroup.moremekanism": "MoreMekanism",
   "block.moremekanism.nuclear_bomb": "Ядерная бомба",
+  "item.moremekanism.energy_shield_case": "Корпус энергетического щита",
   "item.moremekanism.energy_shield": "Энергетический щит",
   "item.moremekanism.energy_shield_advanced": "Продвинутый энергетический щит",
   "item.moremekanism.energy_shield_elite": "Элитный энергетический щит",

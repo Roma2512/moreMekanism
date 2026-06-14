@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ADA",
+    "BCB",
+    "ADA"
+  ],
+  "key": {
+    "A": {
+      "item": "mekanism:pellet_polonium"
+    },
+    "B": {
+      "item": "mekanism:basic_induction_provider"
+    },
+    "C": {
+      "item": "moremekanism:energy_shield"
+    },
+    "D": {
+      "item": "mekanism:alloy_atomic"
+    }
+  },
+  "result": {
+    "id": "moremekanism:energy_shield_advanced",
+    "count": 1
+  }
+}

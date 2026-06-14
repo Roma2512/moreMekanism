@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ADA",
+    "BCB",
+    "ADA"
+  ],
+  "key": {
+    "A": {
+      "item": "mekanism:energy_tablet"
+    },
+    "B": {
+      "item": "mekanism:ultimate_control_circuit"
+    },
+    "C": {
+      "item": "moremekanism:energy_shield_case"
+    },
+    "D": {
+      "item": "mekanism:alloy_atomic"
+    }
+  },
+  "result": {
+    "id": "moremekanism:energy_shield",
+    "count": 1
+  }
+}

@@ -1,6 +1,7 @@
 {
   "itemGroup.moremekanism": "MoreMekanism",
   "block.moremekanism.nuclear_bomb": "Nuclear Bomb",
+  "item.moremekanism.energy_shield_case": "Energy shield case",
   "item.moremekanism.energy_shield": "Energy shield",
   "item.moremekanism.energy_shield_advanced": "Advanced energy shield",
   "item.moremekanism.energy_shield_elite": "Elite energy shield",

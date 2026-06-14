@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ADA",
+    "BCB",
+    "ADA"
+  ],
+  "key": {
+    "A": {
+      "item": "mekanism:pellet_plutonium"
+    },
+    "B": {
+      "item": "mekanism:ultimate_control_circuit"
+    },
+    "C": {
+      "item": "moremekanism:energy_shield_advanced"
+    },
+    "D": {
+      "item": "mekanism:elite_induction_provider"
+    }
+  },
+  "result": {
+    "id": "moremekanism:energy_shield_elite",
+    "count": 1
+  }
+}

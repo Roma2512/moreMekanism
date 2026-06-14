@@ -24,23 +24,25 @@ public class Items {
 
     public static final DeferredItem<BlockItem> NUCLEAR_BOMB_ITEM = ITEMS.registerSimpleBlockItem("nuclear_bomb", Blocks.NUCLEAR_BOMB);
 
-    public static final ItemRegistryObject<EnergyShield> ENERGY_SHIELD = ITEMS_MM.register("energy_shield", () -> new EnergyShield(new Item.Properties().rarity(Rarity.UNCOMMON)))
+    public static final DeferredItem<Item> ENERGY_SHIELD_CASE = ITEMS.registerSimpleItem("energy_shield_case", new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON));
+
+    public static final ItemRegistryObject<EnergyShield> ENERGY_SHIELD = ITEMS_MM.register("energy_shield", () -> new EnergyShield(new Item.Properties().stacksTo(1)))
             .addAttachedContainerCapabilities(ContainerType.ENERGY, () -> EnergyContainersBuilder.builder()
                     .addBasic(ConstantPredicates.alwaysFalse(), ConstantPredicates.alwaysTrue(), () -> 25000L, () -> 25000000L)
                     .build(), MekanismConfig.gear
             );
 
-    public static final ItemRegistryObject<EnergyShieldAdvanced> ENERGY_SHIELD_ADVANCED = ITEMS_MM.register("energy_shield_advanced", () -> new EnergyShieldAdvanced(new Item.Properties()))
+    public static final ItemRegistryObject<EnergyShieldAdvanced> ENERGY_SHIELD_ADVANCED = ITEMS_MM.register("energy_shield_advanced", () -> new EnergyShieldAdvanced(new Item.Properties().stacksTo(1)))
             .addAttachedContainerCapabilities(ContainerType.ENERGY, () -> EnergyContainersBuilder.builder()
                     .addBasic(ConstantPredicates.alwaysFalse(), ConstantPredicates.alwaysTrue(), () -> 50000L, () -> 25000000L)
                     .build(), MekanismConfig.gear
             );
-    public static final ItemRegistryObject<EnergyShieldElite> ENERGY_SHIELD_ELITE = ITEMS_MM.register("energy_shield_elite", () -> new EnergyShieldElite(new Item.Properties()))
+    public static final ItemRegistryObject<EnergyShieldElite> ENERGY_SHIELD_ELITE = ITEMS_MM.register("energy_shield_elite", () -> new EnergyShieldElite(new Item.Properties().stacksTo(1)))
             .addAttachedContainerCapabilities(ContainerType.ENERGY, () -> EnergyContainersBuilder.builder()
                     .addBasic(ConstantPredicates.alwaysFalse(), ConstantPredicates.alwaysTrue(), () -> 50000L, () -> 75000000L)
                     .build(), MekanismConfig.gear
             );
-    public static final ItemRegistryObject<EnergyShieldUltimate> ENERGY_SHIELD_ULTIMATE = ITEMS_MM.register("energy_shield_ultimate", () -> new EnergyShieldUltimate(new Item.Properties()))
+    public static final ItemRegistryObject<EnergyShieldUltimate> ENERGY_SHIELD_ULTIMATE = ITEMS_MM.register("energy_shield_ultimate", () -> new EnergyShieldUltimate(new Item.Properties().stacksTo(1)))
             .addAttachedContainerCapabilities(ContainerType.ENERGY, () -> EnergyContainersBuilder.builder()
                     .addBasic(ConstantPredicates.alwaysFalse(), ConstantPredicates.alwaysTrue(), () -> 100000L, () -> 250000000L)
                     .build(), MekanismConfig.gear
