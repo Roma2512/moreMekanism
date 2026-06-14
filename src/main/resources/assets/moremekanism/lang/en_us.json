@@ -1,6 +1,8 @@
 {
-  "itemGroup.moremekanism": "Example Mod Tab",
-  "block.moremekanism.example_block": "Example Block",
-  "item.moremekanism.example_item": "Example Item",
-  "block.moremekanism.nuclear_bomb": "Nuclear Bomb"
+  "itemGroup.moremekanism": "MoreMekanism",
+  "block.moremekanism.nuclear_bomb": "Nuclear Bomb",
+  "item.moremekanism.energy_shield": "Energy shield",
+  "item.moremekanism.energy_shield_advanced": "Advanced energy shield",
+  "item.moremekanism.energy_shield_elite": "Elite energy shield",
+  "item.moremekanism.energy_shield_ultimate": "Ultimate energy shield"
 }

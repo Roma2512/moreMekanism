@@ -19,12 +19,13 @@ public class CreativeTab {
                     .icon(() -> Items.EXAMPLE_ITEM.get().getDefaultInstance())
                     .displayItems((parameters, output) -> {
                         // Добавляем блоки
-                        output.accept(Blocks.EXAMPLE_BLOCK.get());
                         output.accept(Blocks.NUCLEAR_BOMB.get());
 
                         // Добавляем предметы
-                        output.accept(Items.EXAMPLE_ITEM.get());
-                        output.accept(Items.SIMPLE_ITEM.get());
+                        output.accept(Items.ENERGY_SHIELD.get());
+                        output.accept(Items.ENERGY_SHIELD_ADVANCED.get());
+                        output.accept(Items.ENERGY_SHIELD_ELITE.get());
+                        output.accept(Items.ENERGY_SHIELD_ULTIMATE.get());
                     })
                     .build()
             );

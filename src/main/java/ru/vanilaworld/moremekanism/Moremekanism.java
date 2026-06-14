@@ -31,26 +31,16 @@ public class Moremekanism {
         // Регистрируем все DeferredRegister
         Blocks.BLOCKS.register(modEventBus);
         Items.ITEMS.register(modEventBus);
+        Items.ITEMS_MM.register(modEventBus);
         CreativeTab.CREATIVE_MODE_TABS.register(modEventBus);
 
         NeoForge.EVENT_BUS.register(this);
-        modEventBus.addListener(this::addCreative);
 
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {
         LOGGER.info(Config.magicNumberIntroduction + Config.magicNumber);
-    }
-
-    private void addCreative(BuildCreativeModeTabContentsEvent event) {
-        // Можно добавлять в ванильные вкладки
-        if (event.getTabKey() == CreativeModeTabs.BUILDING_BLOCKS) {
-            event.accept(Blocks.EXAMPLE_BLOCK.get());
-        }
-        if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
-            event.accept(Items.SIMPLE_ITEM.get());
-        }
     }
 
     @SubscribeEvent

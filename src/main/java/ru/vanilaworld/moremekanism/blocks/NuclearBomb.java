@@ -2,13 +2,13 @@ package ru.vanilaworld.moremekanism.blocks;
 
 import mekanism.api.radiation.IRadiationManager;
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.Explosion;
 import net.minecraft.world.phys.BlockHitResult;
 
 import java.util.ArrayList;
@@ -52,9 +52,7 @@ public class NuclearBomb extends Block {
     }
 
     private void destroyBlocksFromCenter(Level level, BlockPos center, int radius) {
-        // Отдельные списки для жидкостей и обычных блоков
         List<BlockPos> fragileBlocks = new ArrayList<>();
-        List<BlockPos> dirtToConvert = new ArrayList<>();    // дёрн для превращения в землю
         List<BlockDistance> blocksToDestroy = new ArrayList<>();
 
         for (int x = -radius; x <= radius; x++) {
@@ -67,19 +65,13 @@ public class NuclearBomb extends Block {
                         Block block = state.getBlock();
 
                         // Сила взрыва на текущем расстоянии (уменьшается с расстоянием)
-                        float explosionPowerAtDistance = (float) (EXPLOSION_STRENGTH * (0.1 - distance / radius));
+                        float explosionPowerAtDistance = (float) (EXPLOSION_STRENGTH * (0.2  - distance / radius));
 
                         // Получаем сопротивление блока взрыву
                         float blastResistance = block.getExplosionResistance();
 
                         // Проверяем, является ли блок водой, лавой или листвой
-                        boolean isWater = block == Blocks.WATER || block == Blocks.WATER_CAULDRON;
-                        boolean isLava = block == Blocks.LAVA || block == Blocks.LAVA_CAULDRON;
-                        boolean isLeaves = block == Blocks.OAK_LEAVES || block == Blocks.BIRCH_LEAVES ||
-                                block == Blocks.SPRUCE_LEAVES || block == Blocks.JUNGLE_LEAVES ||
-                                block == Blocks.ACACIA_LEAVES || block == Blocks.DARK_OAK_LEAVES ||
-                                block == Blocks.MANGROVE_LEAVES || block == Blocks.CHERRY_LEAVES ||
-                                block == Blocks.AZALEA_LEAVES || block == Blocks.FLOWERING_AZALEA_LEAVES;
+                        boolean isLeaves = state.is(BlockTags.LEAVES);
                         boolean isSnow = block == Blocks.SNOW || block == Blocks.SNOW_BLOCK ||
                                 block == Blocks.ICE || block == Blocks.BLUE_ICE ||
                                 block == Blocks.FROSTED_ICE || block == Blocks.PACKED_ICE;
@@ -89,14 +81,14 @@ public class NuclearBomb extends Block {
                                 block == Blocks.FERN || block == Blocks.LARGE_FERN ||
                                 block == Blocks.SEAGRASS || block == Blocks.TALL_SEAGRASS;
 
-                        if (isWater || isLava || isLeaves || isSnow || isGrass) {
+                        if (block == Blocks.GRASS_BLOCK || block == Blocks.MYCELIUM)
+                            blocksToDestroy.add(new BlockDistance(targetPos, distance, explosionPowerAtDistance, true));
+
+                        if (isLeaves || isSnow || isGrass) {
                             fragileBlocks.add(targetPos);
-                        } else if (block == Blocks.GRASS_BLOCK || block == Blocks.MYCELIUM) {
-                            dirtToConvert.add(targetPos);
                         } else if (!state.isAir() && state.getDestroySpeed(level, targetPos) >= 0) {
-                            if (explosionPowerAtDistance > blastResistance) {
-                                blocksToDestroy.add(new BlockDistance(targetPos, distance, explosionPowerAtDistance));
-                            }
+                            if (explosionPowerAtDistance > blastResistance)
+                                blocksToDestroy.add(new BlockDistance(targetPos, distance, explosionPowerAtDistance, false));
                         }
                     }
                 }
@@ -121,23 +113,8 @@ public class NuclearBomb extends Block {
             }
         });
 
-        // Асинхронно превращаем дёрн в землю
-        CompletableFuture<Void> dirtFuture = CompletableFuture.runAsync(() -> {
-            for (BlockPos dirtPos : dirtToConvert) {
-                final BlockPos finalPos = dirtPos;
-                net.minecraft.server.MinecraftServer server = level.getServer();
-                if (server != null) {
-                    server.execute(() -> {
-                        if (level.isLoaded(finalPos)) {
-                            level.setBlock(finalPos, Blocks.DIRT.defaultBlockState(), 3);
-                        }
-                    });
-                }
-            }
-        });
-
         // Ждём завершения всех трёх операций, затем начинаем разрушение обычных блоков
-        CompletableFuture.allOf(fragileBlocksFuture, dirtFuture).thenRunAsync(() -> {
+        CompletableFuture.allOf(fragileBlocksFuture).thenRunAsync(() -> {
             int counter = 0;
             for (BlockDistance blockDistance : blocksToDestroy) {
                 final BlockPos finalPos = blockDistance.pos();
@@ -147,7 +124,11 @@ public class NuclearBomb extends Block {
                 if (server != null) {
                     server.execute(() -> {
                         if (level.isLoaded(finalPos)) {
-                            level.setBlock(finalPos, Blocks.AIR.defaultBlockState(), 3);
+                            if (blockDistance.dirt) {
+                                level.setBlock(finalPos, Blocks.DIRT.defaultBlockState(), 3);
+                            } else {
+                                level.setBlock(finalPos, Blocks.AIR.defaultBlockState(), 3);
+                            }
                         }
                     });
 
@@ -165,5 +146,6 @@ public class NuclearBomb extends Block {
         });
     }
 
-    private record BlockDistance(BlockPos pos, double distance, float explosionPower) {}
+
+    private record BlockDistance(BlockPos pos, double distance, float explosionPower, boolean dirt) {}
 }
