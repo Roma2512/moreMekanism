@@ -2,10 +2,17 @@ package ru.vanilaworld.moremekanism.registration;
 
 import mekanism.api.functions.ConstantPredicates;
 import mekanism.common.attachments.containers.ContainerType;
+import mekanism.common.attachments.containers.chemical.ChemicalTanksBuilder;
 import mekanism.common.attachments.containers.energy.EnergyContainersBuilder;
+import mekanism.common.attachments.containers.fluid.FluidTanksBuilder;
+import mekanism.common.attachments.containers.item.ItemSlotsBuilder;
 import mekanism.common.config.MekanismConfig;
+import mekanism.common.item.ItemGaugeDropper;
+import mekanism.common.recipe.MekanismRecipeType;
+import mekanism.common.recipe.lookup.cache.SingleInputRecipeCache;
 import mekanism.common.registration.impl.ItemDeferredRegister;
 import mekanism.common.registration.impl.ItemRegistryObject;
+import mekanism.common.registries.MekanismFluids;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.food.FoodProperties;
@@ -13,10 +20,7 @@ import net.minecraft.world.item.Rarity;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import ru.vanilaworld.moremekanism.Moremekanism;
-import ru.vanilaworld.moremekanism.items.EnergyShield;
-import ru.vanilaworld.moremekanism.items.EnergyShieldAdvanced;
-import ru.vanilaworld.moremekanism.items.EnergyShieldElite;
-import ru.vanilaworld.moremekanism.items.EnergyShieldUltimate;
+import ru.vanilaworld.moremekanism.items.*;
 
 public class Items {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Moremekanism.MODID);
@@ -25,6 +29,12 @@ public class Items {
     public static final DeferredItem<BlockItem> NUCLEAR_BOMB_ITEM = ITEMS.registerSimpleBlockItem("nuclear_bomb", Blocks.NUCLEAR_BOMB);
 
     public static final DeferredItem<Item> ENERGY_SHIELD_CASE = ITEMS.registerSimpleItem("energy_shield_case", new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON));
+
+    public static final ItemRegistryObject<EnergyGlove> ENERGY_GLOVE = ITEMS_MM.register("energy_glove", () -> new EnergyGlove(new Item.Properties().stacksTo(1)))
+            .addAttachedContainerCapabilities(ContainerType.ENERGY, () -> EnergyContainersBuilder.builder()
+                    .addBasic(ConstantPredicates.alwaysFalse(), ConstantPredicates.alwaysTrue(), () -> 1000000L, () -> 250000000L)
+                    .build(), MekanismConfig.gear
+            );
 
     public static final ItemRegistryObject<EnergyShield> ENERGY_SHIELD = ITEMS_MM.register("energy_shield", () -> new EnergyShield(new Item.Properties().stacksTo(1)))
             .addAttachedContainerCapabilities(ContainerType.ENERGY, () -> EnergyContainersBuilder.builder()
