@@ -16,7 +16,6 @@ public class CreativeTab {
             CREATIVE_MODE_TABS.register("moremekanism_tab", () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.moremekanism"))
                     .withTabsBefore(CreativeModeTabs.COMBAT)
-                    .icon(() -> Items.EXAMPLE_ITEM.get().getDefaultInstance())
                     .displayItems((parameters, output) -> {
                         // Добавляем блоки
                         output.accept(Blocks.NUCLEAR_BOMB.get());

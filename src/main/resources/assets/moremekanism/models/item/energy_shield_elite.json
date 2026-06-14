@@ -8,7 +8,7 @@
       "predicate": {
         "moremekanism:active": 1
       },
-      "model": "moremekanism:item/energy_shield_on"
+      "model": "moremekanism:item/energy_shield_elite_on"
     }
   ]
 }

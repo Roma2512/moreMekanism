@@ -1,6 +1,6 @@
 {
   "parent": "item/generated",
   "textures": {
-    "layer0": "moremekanism:item/energy_shield_on"
+    "layer0": "moremekanism:item/energy_shield_advanced_on"
   }
 }

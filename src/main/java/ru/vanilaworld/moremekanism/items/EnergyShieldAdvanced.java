@@ -123,7 +123,7 @@ public class EnergyShieldAdvanced extends ItemEnergized {
         @SubscribeEvent
         public static void onClientSetup(FMLClientSetupEvent event) {
             event.enqueueWork(() -> {
-                ItemProperties.register(Items.ENERGY_SHIELD.get(),
+                ItemProperties.register(Items.ENERGY_SHIELD_ADVANCED.get(),
                         ResourceLocation.fromNamespaceAndPath(Moremekanism.MODID, "active"),
                         (stack, level, entity, seed) -> {
                             CustomData customData = stack.get(DataComponents.CUSTOM_DATA);

@@ -22,11 +22,6 @@ public class Items {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Moremekanism.MODID);
     public static final ItemDeferredRegister ITEMS_MM = new ItemDeferredRegister(Moremekanism.MODID);
 
-    // Предметы
-    public static final DeferredItem<Item> EXAMPLE_ITEM = ITEMS.registerSimpleItem("example_item",
-            new Item.Properties().food(new FoodProperties.Builder().alwaysEdible().nutrition(1).saturationModifier(2f).build())
-    );
-
     public static final DeferredItem<BlockItem> NUCLEAR_BOMB_ITEM = ITEMS.registerSimpleBlockItem("nuclear_bomb", Blocks.NUCLEAR_BOMB);
 
     public static final ItemRegistryObject<EnergyShield> ENERGY_SHIELD = ITEMS_MM.register("energy_shield", () -> new EnergyShield(new Item.Properties().rarity(Rarity.UNCOMMON)))
