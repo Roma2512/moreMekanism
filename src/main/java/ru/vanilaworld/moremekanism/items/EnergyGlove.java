@@ -18,23 +18,22 @@ import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.InputEvent;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.List;
@@ -104,7 +103,6 @@ public class EnergyGlove extends ItemEnergized {
             Vec3 toEntity = entity.getEyePosition().subtract(eyePosition).normalize();
             double dot = lookVector.dot(toEntity);
 
-            // Угол обзора ~60 градусов (cos(60°) = 0.5)
             if (dot > 0.5) {
                 double distance = eyePosition.distanceTo(entity.getEyePosition());
                 if (distance < closestDistance) {
@@ -127,7 +125,6 @@ public class EnergyGlove extends ItemEnergized {
 
         CompoundTag tag = getOrCreateTag(stack);
 
-        // Проверяем энергию
         IEnergyContainer energyContainer = StorageUtils.getEnergyContainer(stack, 0);
         double currentEnergy = energyContainer.getEnergy();
 
@@ -142,6 +139,11 @@ public class EnergyGlove extends ItemEnergized {
                     grabbedEntity.setNoGravity(false);
                 } else if (grabbedEntity instanceof net.minecraft.world.entity.projectile.Projectile projectile) {
                     projectile.setNoGravity(false);
+                } else if (grabbedEntity instanceof ItemEntity itemEntity) {
+                    itemEntity.setNoGravity(false);
+                    itemEntity.setPickUpDelay(10);
+                } else {
+                    grabbedEntity.setNoGravity(false);
                 }
             }
             tag.remove("grabbedEntity");
@@ -162,25 +164,26 @@ public class EnergyGlove extends ItemEnergized {
                 }
             }
 
-            // В методе use, при захвате снаряда:
             if (targetEntity != null) {
-                // Если это снаряд - останавливаем его и готовим к перемещению
                 if (targetEntity instanceof net.minecraft.world.entity.projectile.Projectile projectile) {
                     projectile.setDeltaMovement(Vec3.ZERO);
                     projectile.setNoGravity(true);
                     if (projectile instanceof net.minecraft.world.entity.projectile.AbstractArrow arrow) arrow.setNoPhysics(true);
+                } else if (targetEntity instanceof ItemEntity itemEntity) {
+                    itemEntity.setDeltaMovement(Vec3.ZERO);
+                    itemEntity.setNoGravity(true);
+                    itemEntity.setPickUpDelay(100);
                 } else {
                     targetEntity.setDeltaMovement(Vec3.ZERO);
                     targetEntity.setNoGravity(true);
                 }
 
-                entity_distance = targetEntity.distanceTo(player);
+                entity_distance = Math.max(MIN_DISTANCE, Math.min(targetEntity.distanceTo(player), MAX_DISTANCE));
                 tag.putInt("grabbedEntity", targetEntity.getId());
                 setTag(stack, tag);
                 return InteractionResultHolder.success(stack);
             }
 
-            // Если сущности нет - проверяем блок (обычный режим по прицелу)
             BlockHitResult blockHit = getTargetBlock(player, GRAB_RANGE);
 
             if (blockHit != null) {
@@ -193,7 +196,7 @@ public class EnergyGlove extends ItemEnergized {
                     fallingBlock.setNoGravity(true);
                     fallingBlock.dropItem = false;
 
-                    entity_distance = fallingBlock.distanceTo(player);
+                    entity_distance = Math.max(MIN_DISTANCE, Math.min(fallingBlock.distanceTo(player), MAX_DISTANCE));
                     tag.putInt("grabbedEntity", fallingBlock.getId());
                     setTag(stack, tag);
                     return InteractionResultHolder.success(stack);
@@ -205,7 +208,8 @@ public class EnergyGlove extends ItemEnergized {
 
         return InteractionResultHolder.success(stack);
     }
-    // Пакет для клика по воздуху
+
+    // Пакет для броска захваченной сущности
     public static class ThrowAirPacket implements CustomPacketPayload {
         public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("moremekanism", "throw_air");
         public static final CustomPacketPayload.Type<ThrowAirPacket> TYPE = new CustomPacketPayload.Type<>(ID);
@@ -225,12 +229,34 @@ public class EnergyGlove extends ItemEnergized {
         }
     }
 
-    // Регистрация пакета для обработки на сервере
+    // Пакет для отбрасывания всех сущностей вокруг
+    public static class PushEntitiesPacket implements CustomPacketPayload {
+        public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("moremekanism", "push_entities");
+        public static final CustomPacketPayload.Type<PushEntitiesPacket> TYPE = new CustomPacketPayload.Type<>(ID);
+
+        public static final StreamCodec<FriendlyByteBuf, PushEntitiesPacket> STREAM_CODEC = new StreamCodec<>() {
+            @Override
+            public PushEntitiesPacket decode(FriendlyByteBuf buf) {
+                return new PushEntitiesPacket();
+            }
+            @Override
+            public void encode(FriendlyByteBuf buf, PushEntitiesPacket packet) {}
+        };
+
+        @Override
+        public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    // Регистрация пакетов
     @EventBusSubscriber(modid = "moremekanism")
     public static class NetworkRegistration {
         @SubscribeEvent
         public static void register(final net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent event) {
             final var registrar = event.registrar("1");
+
+            // Пакет для броска
             registrar.playToServer(
                     ThrowAirPacket.TYPE,
                     ThrowAirPacket.STREAM_CODEC,
@@ -238,7 +264,6 @@ public class EnergyGlove extends ItemEnergized {
                         Player player = context.player();
                         if (player == null) return;
 
-                        // Ищем перчатку в руках
                         ItemStack gloveStack = null;
                         if (player.getMainHandItem().getItem() instanceof EnergyGlove) {
                             gloveStack = player.getMainHandItem();
@@ -248,11 +273,9 @@ public class EnergyGlove extends ItemEnergized {
 
                         if (gloveStack == null) return;
 
-                        // Проверяем есть ли захваченная сущность
                         CompoundTag tag = ((EnergyGlove) gloveStack.getItem()).getOrCreateTag(gloveStack);
                         if (!tag.contains("grabbedEntity")) return;
 
-                        // Проверяем энергию для броска
                         IEnergyContainer energyContainer = StorageUtils.getEnergyContainer(gloveStack, 0);
                         double currentEnergy = energyContainer.getEnergy();
 
@@ -273,7 +296,7 @@ public class EnergyGlove extends ItemEnergized {
                             if (entity instanceof LivingEntity living) {
                                 living.setDeltaMovement(
                                         lookVec.x * throwStrength,
-                                        lookVec.y * throwStrength + 0.5,
+                                        lookVec.y * throwStrength,
                                         lookVec.z * throwStrength
                                 );
                                 living.hurtMarked = true;
@@ -282,26 +305,87 @@ public class EnergyGlove extends ItemEnergized {
                                 fallingBlock.setNoGravity(false);
                                 fallingBlock.setDeltaMovement(
                                         lookVec.x * throwStrength,
-                                        lookVec.y * throwStrength + 0.5,
+                                        lookVec.y * throwStrength,
                                         lookVec.z * throwStrength
                                 );
                                 fallingBlock.syncPacketPositionCodec(fallingBlock.getX(), fallingBlock.getY(), fallingBlock.getZ());
                             } else if (entity instanceof net.minecraft.world.entity.projectile.Projectile projectile) {
                                 projectile.setNoGravity(false);
                                 projectile.setDeltaMovement(
-                                        lookVec.x * throwStrength * 2,
-                                        lookVec.y * throwStrength * 2 + 0.5,
-                                        lookVec.z * throwStrength * 2
+                                        lookVec.x * throwStrength,
+                                        lookVec.y * throwStrength,
+                                        lookVec.z * throwStrength
                                 );
-                                // Меняем владельца на игрока
                                 if (projectile instanceof net.minecraft.world.entity.projectile.AbstractArrow arrow) {
                                     arrow.setNoPhysics(false);
                                 }
-                                // Включаем гравитацию для снарядов (кроме стрел)
                                 if (!(projectile instanceof net.minecraft.world.entity.projectile.AbstractArrow)) {
                                     projectile.setNoGravity(false);
                                 }
+                            } else if (entity instanceof ItemEntity itemEntity) {
+                                itemEntity.setNoGravity(false);
+                                itemEntity.setDeltaMovement(
+                                        lookVec.x * throwStrength,
+                                        lookVec.y * throwStrength + 0.5,
+                                        lookVec.z * throwStrength
+                                );
+                                itemEntity.setPickUpDelay(20);
                             }
+                        }
+                    })
+            );
+
+            // Пакет для отбрасывания сущностей
+            registrar.playToServer(
+                    PushEntitiesPacket.TYPE,
+                    PushEntitiesPacket.STREAM_CODEC,
+                    (packet, context) -> context.enqueueWork(() -> {
+                        Player player = context.player();
+                        if (player == null) return;
+
+                        ItemStack gloveStack = null;
+                        if (player.getMainHandItem().getItem() instanceof EnergyGlove) {
+                            gloveStack = player.getMainHandItem();
+                        } else if (player.getOffhandItem().getItem() instanceof EnergyGlove) {
+                            gloveStack = player.getOffhandItem();
+                        }
+
+                        if (gloveStack == null) return;
+
+                        IEnergyContainer energyContainer = StorageUtils.getEnergyContainer(gloveStack, 0);
+                        double currentEnergy = energyContainer.getEnergy();
+
+                        if (currentEnergy < 500000) return;
+
+                        energyContainer.setEnergy(Math.round(currentEnergy - 500000));
+
+                        double radius = 5.0;
+                        double pushStrength = 4.0;
+
+                        AABB area = player.getBoundingBox().inflate(radius);
+                        List<Entity> entities = player.level().getEntitiesOfClass(
+                                Entity.class,
+                                area,
+                                entity -> entity != player && entity.isAlive() && !(entity instanceof Player)
+                        );
+
+                        for (Entity entity : entities) {
+                            Vec3 pushVector = entity.position().subtract(player.position());
+                            double distance = pushVector.length();
+                            if (distance < 0.1) distance = 1.0;
+                            pushVector = pushVector.normalize();
+
+                            double strengthMultiplier = 1.5 - Math.min(1.0, distance / radius);
+                            double finalStrength = pushStrength * (0.5 + strengthMultiplier);
+
+                            pushVector = new Vec3(pushVector.x, pushVector.y * 0.3 + 0.5, pushVector.z);
+
+                            entity.setDeltaMovement(
+                                    pushVector.x * finalStrength,
+                                    pushVector.y * finalStrength,
+                                    pushVector.z * finalStrength
+                            );
+                            entity.setNoGravity(false);
                         }
                     })
             );
@@ -319,7 +403,6 @@ public class EnergyGlove extends ItemEnergized {
 
             if (player == null) return;
 
-            // Проверяем наличие перчатки в руках
             ItemStack gloveStack = null;
             if (player.getMainHandItem().getItem() instanceof EnergyGlove) {
                 gloveStack = player.getMainHandItem();
@@ -341,12 +424,10 @@ public class EnergyGlove extends ItemEnergized {
 
         @SubscribeEvent
         public static void onClientTick(PlayerTickEvent.Pre event) {
-            // Только на клиенте
             if (!event.getEntity().level().isClientSide()) return;
 
             Player player = event.getEntity();
 
-            // Проверяем есть ли перчатка в руках
             ItemStack gloveStack = null;
             if (player.getMainHandItem().getItem() instanceof EnergyGlove) {
                 gloveStack = player.getMainHandItem();
@@ -356,11 +437,17 @@ public class EnergyGlove extends ItemEnergized {
             if (gloveStack == null) return;
 
             CompoundTag tag = ((EnergyGlove) gloveStack.getItem()).getOrCreateTag(gloveStack);
-            if (!tag.contains("grabbedEntity")) return;
+            boolean hasGrabbedEntity = tag.contains("grabbedEntity");
+
             boolean leftClicked = Minecraft.getInstance().options.keyAttack.isDown();
 
-            if (leftClicked && !wasLeftClicked)
-                PacketDistributor.sendToServer(new ThrowAirPacket());
+            if (leftClicked && !wasLeftClicked) {
+                if (hasGrabbedEntity) {
+                    PacketDistributor.sendToServer(new ThrowAirPacket());
+                } else {
+                    PacketDistributor.sendToServer(new PushEntitiesPacket());
+                }
+            }
             wasLeftClicked = leftClicked;
         }
     }
@@ -372,16 +459,20 @@ public class EnergyGlove extends ItemEnergized {
 
         AABB searchBox = player.getBoundingBox().inflate(range);
 
-        List<LivingEntity> entities = player.level().getEntitiesOfClass(
-                LivingEntity.class,
+        // Ищем все сущности: живых существ, предметы, снаряды и т.д.
+        List<Entity> entities = player.level().getEntitiesOfClass(
+                Entity.class,
                 searchBox,
-                entity -> entity != player && entity.isAlive()
+                entity -> entity != player &&
+                        entity.isAlive() &&
+                        !(entity instanceof Player) &&
+                        !(entity instanceof FallingBlockEntity && ((FallingBlockEntity) entity).getBlockState().isAir())
         );
 
         EntityHitResult closestHit = null;
         double closestDistance = range;
 
-        for (LivingEntity entity : entities) {
+        for (Entity entity : entities) {
             AABB entityBox = entity.getBoundingBox();
             Vec3 hitPos = entityBox.clip(eyePosition, endPoint).orElse(null);
 
@@ -419,11 +510,8 @@ public class EnergyGlove extends ItemEnergized {
         return tag.contains("grabbedEntity");
     }
 
-    // Обработчик тиков игрока
-    // Обработчик тиков игрока
     @EventBusSubscriber(modid = "moremekanism")
     public static class PlayerTickHandler {
-        private static final WeakHashMap<Player, Integer> lastTick = new WeakHashMap<>();
         @SubscribeEvent
         public static void onPlayerTick(PlayerTickEvent.Post event) {
             Player player = event.getEntity();
@@ -456,6 +544,9 @@ public class EnergyGlove extends ItemEnergized {
                         living.setNoGravity(false);
                     } else if (grabbedEntity instanceof net.minecraft.world.entity.projectile.Projectile projectile) {
                         projectile.setNoGravity(false);
+                    } else if (grabbedEntity instanceof ItemEntity itemEntity) {
+                        itemEntity.setNoGravity(false);
+                        itemEntity.setPickUpDelay(10);
                     }
                 }
 
@@ -482,30 +573,21 @@ public class EnergyGlove extends ItemEnergized {
             Vec3 currentPos = grabbedEntity.position();
             Vec3 moveVector = targetPos.subtract(currentPos);
 
-            // Для всех типов сущностей применяем одинаковую логику перемещения
             if (moveVector.length() > MOVE_SPEED)
                 moveVector = moveVector.normalize().scale(MOVE_SPEED);
 
             grabbedEntity.setDeltaMovement(moveVector);
             grabbedEntity.hurtMarked = true;
 
-            // Поворачиваем сущность в сторону взгляда игрока
             float yaw = player.getYRot();
             grabbedEntity.setYRot(yaw);
 
-            // Для снарядов дополнительно обновляем позицию и поворачиваем
             if (grabbedEntity instanceof net.minecraft.world.entity.projectile.Projectile projectile) {
-                // Для снарядов нужно обновить позицию принудительно
-                projectile.setPos(targetPos.x, targetPos.y + 0.5, targetPos.z);
-                // Обновляем угол полёта снаряда
-                if (projectile instanceof net.minecraft.world.entity.projectile.AbstractArrow arrow) {
-                    arrow.setYRot(yaw);
-                    arrow.setXRot(player.getXRot());
-                }
-            } else {
-                grabbedEntity.setDeltaMovement(moveVector);
+                projectile.setDeltaMovement(moveVector.scale(0.3));
+                projectile.setPos(targetPos.x, targetPos.y, targetPos.z);
+            } else if (grabbedEntity instanceof ItemEntity itemEntity) {
+                itemEntity.setPickUpDelay(100);
             }
-
             grabbedEntity.setNoGravity(true);
         }
     }
