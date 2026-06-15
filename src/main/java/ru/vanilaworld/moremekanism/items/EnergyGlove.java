@@ -582,10 +582,7 @@ public class EnergyGlove extends ItemEnergized {
             float yaw = player.getYRot();
             grabbedEntity.setYRot(yaw);
 
-            if (grabbedEntity instanceof net.minecraft.world.entity.projectile.Projectile projectile) {
-                projectile.setDeltaMovement(moveVector.scale(0.3));
-                projectile.setPos(targetPos.x, targetPos.y, targetPos.z);
-            } else if (grabbedEntity instanceof ItemEntity itemEntity) {
+            if (grabbedEntity instanceof ItemEntity itemEntity) {
                 itemEntity.setPickUpDelay(100);
             }
             grabbedEntity.setNoGravity(true);
