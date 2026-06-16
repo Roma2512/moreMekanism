@@ -1,21 +1,15 @@
 package ru.vanilaworld.moremekanism;
 
 import com.mojang.logging.LogUtils;
-import net.minecraft.client.Minecraft;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
-import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
-import ru.vanilaworld.moremekanism.items.EnergyGlove;
+import ru.vanilaworld.moremekanism.registration.ArmorMaterials;
 import ru.vanilaworld.moremekanism.registration.Blocks;
 import ru.vanilaworld.moremekanism.registration.CreativeTab;
 import ru.vanilaworld.moremekanism.registration.Items;
@@ -29,6 +23,7 @@ public class Moremekanism {
     public Moremekanism(IEventBus modEventBus, ModContainer modContainer) {
         modEventBus.addListener(this::commonSetup);
 
+        ArmorMaterials.ARMOR_MATERIALS.register(modEventBus);
         Blocks.BLOCKS.register(modEventBus);
         Items.ITEMS.register(modEventBus);
         Items.ITEMS_MM.register(modEventBus);

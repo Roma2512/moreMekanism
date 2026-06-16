@@ -27,6 +27,7 @@ public class CreativeTab {
                         output.accept(Items.ENERGY_SHIELD_ELITE.get());
                         output.accept(Items.ENERGY_SHIELD_ULTIMATE.get());
                         output.accept(Items.ENERGY_GLOVE.get());
+                        output.accept(Items.ANTIGRAVITY_JETPACK.get());
                     })
                     .build()
             );

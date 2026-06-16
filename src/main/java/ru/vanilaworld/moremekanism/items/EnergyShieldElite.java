@@ -107,7 +107,7 @@ public class EnergyShieldElite extends ItemEnergized {
             if (!tag.getBoolean("active")) return;
             if (event.getSource().getEntity() == null && !(event.getSource().getEntity() instanceof FallingBlockEntity)) return;
             IEnergyContainer energyContainer = StorageUtils.getEnergyContainer(shieldStack, 0);
-            energyContainer.setEnergy(energyContainer.getEnergy() - 10000);
+            energyContainer.setEnergy(energyContainer.getEnergy() - 100000);
 
             if (event.getOriginalAmount() > 30){
                 event.setAmount(event.getOriginalAmount()/4);

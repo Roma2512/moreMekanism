@@ -6,5 +6,13 @@
   "item.moremekanism.energy_shield_advanced": "Advanced energy shield",
   "item.moremekanism.energy_shield_elite": "Elite energy shield",
   "item.moremekanism.energy_shield_ultimate": "Ultimate energy shield",
-  "item.moremekanism.energy_glove": "Electric glove"
+  "item.moremekanism.energy_glove": "Electric glove",
+  "item.moremekanism.antigravity_jetpack": "Antigravity jetpack",
+
+  "key.category.moremekanism": "MoreMekanism",
+  "key.moremekanism.switch_mode": "Toggle backpack mode",
+
+  "jetpack.mode.moremekanism.elytra": "Elytra",
+  "jetpack.mode.moremekanism.creative": "Creative",
+  "jetpack.mode.moremekanism.display": "✈ Jetpack: %s"
 }
