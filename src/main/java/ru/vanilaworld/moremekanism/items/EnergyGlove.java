@@ -12,7 +12,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
@@ -35,18 +34,17 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 import java.util.List;
-import java.util.WeakHashMap;
 
 public class EnergyGlove extends ItemEnergized {
 
-    private static final double GRAB_RANGE = 80.0;
+    private static final double GRAB_RANGE = 128.0;
     private static final double MIN_DISTANCE = 1.0;
-    private static final double MAX_DISTANCE = 80.0;
+    private static final double MAX_DISTANCE = 125.0;
     private static final double SCROLL_SPEED = 0.5;
     private static final double MOVE_SPEED = 3;
-    private static double entity_distance = 1f;
 
     public EnergyGlove(Properties properties) {
         super(properties.stacksTo(1).rarity(Rarity.EPIC));
@@ -57,15 +55,15 @@ public class EnergyGlove extends ItemEnergized {
         return Component.translatable("item.moremekanism.energy_glove").withColor(0xf485fc);
     }
 
-    private CompoundTag getOrCreateTag(ItemStack stack) {
+    public CompoundTag getOrCreateTag(ItemStack stack) {
         CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
-        if (customData != null) {
+        if (customData != null && !customData.isEmpty()) {
             return customData.copyTag();
         }
         return new CompoundTag();
     }
 
-    private void setTag(ItemStack stack, CompoundTag tag) {
+    public void setTag(ItemStack stack, CompoundTag tag) {
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
     }
 
@@ -80,9 +78,18 @@ public class EnergyGlove extends ItemEnergized {
 
         if (gloveStack == null) return;
 
-        double current = entity_distance;
+        CompoundTag tag = getOrCreateTag(gloveStack);
+        double current = tag.getDouble("entityDistance");
+        if (current == 0) current = 1.0;
         double newDistance = current + (delta * SCROLL_SPEED);
-        entity_distance = Math.max(MIN_DISTANCE, Math.min(MAX_DISTANCE, newDistance));
+        newDistance = Math.max(MIN_DISTANCE, Math.min(MAX_DISTANCE, newDistance));
+        tag.putDouble("entityDistance", newDistance);
+        setTag(gloveStack, tag);
+
+        // Отправляем пакет на сервер для синхронизации
+        if (player.level().isClientSide()) {
+            PacketDistributor.sendToServer(new UpdateDistancePacket(newDistance));
+        }
     }
 
     private Entity getNearestEntityInFront(Player player, double radius) {
@@ -111,7 +118,6 @@ public class EnergyGlove extends ItemEnergized {
                 }
             }
         }
-
         return nearestEntity;
     }
 
@@ -133,18 +139,10 @@ public class EnergyGlove extends ItemEnergized {
             Entity grabbedEntity = level.getEntity(entityId);
 
             if (grabbedEntity != null && grabbedEntity.isAlive()) {
-                if (grabbedEntity instanceof LivingEntity living) {
-                    living.setNoGravity(false);
-                } else if (grabbedEntity instanceof FallingBlockEntity) {
-                    grabbedEntity.setNoGravity(false);
-                } else if (grabbedEntity instanceof net.minecraft.world.entity.projectile.Projectile projectile) {
-                    projectile.setNoGravity(false);
-                } else if (grabbedEntity instanceof ItemEntity itemEntity) {
-                    itemEntity.setNoGravity(false);
-                    itemEntity.setPickUpDelay(10);
-                } else {
-                    grabbedEntity.setNoGravity(false);
-                }
+                grabbedEntity.setNoGravity(false);
+                if (grabbedEntity instanceof ItemEntity itemEntity)
+                    itemEntity.setPickUpDelay(2);
+
             }
             tag.remove("grabbedEntity");
             setTag(stack, tag);
@@ -165,20 +163,18 @@ public class EnergyGlove extends ItemEnergized {
             }
 
             if (targetEntity != null) {
+                targetEntity.setDeltaMovement(Vec3.ZERO);
+                targetEntity.setNoGravity(true);
                 if (targetEntity instanceof net.minecraft.world.entity.projectile.Projectile projectile) {
-                    projectile.setDeltaMovement(Vec3.ZERO);
-                    projectile.setNoGravity(true);
-                    if (projectile instanceof net.minecraft.world.entity.projectile.AbstractArrow arrow) arrow.setNoPhysics(true);
+                    if (projectile instanceof net.minecraft.world.entity.projectile.AbstractArrow arrow)
+                        arrow.setNoPhysics(true);
                 } else if (targetEntity instanceof ItemEntity itemEntity) {
-                    itemEntity.setDeltaMovement(Vec3.ZERO);
-                    itemEntity.setNoGravity(true);
-                    itemEntity.setPickUpDelay(100);
-                } else {
-                    targetEntity.setDeltaMovement(Vec3.ZERO);
-                    targetEntity.setNoGravity(true);
+                    itemEntity.setPickUpDelay(2);
                 }
+                double newDistance = Math.max(MIN_DISTANCE, Math.min(targetEntity.distanceTo(player), MAX_DISTANCE));
+                tag.putDouble("entityDistance", newDistance);
+                setTag(stack, tag);
 
-                entity_distance = Math.max(MIN_DISTANCE, Math.min(targetEntity.distanceTo(player), MAX_DISTANCE));
                 tag.putInt("grabbedEntity", targetEntity.getId());
                 setTag(stack, tag);
                 return InteractionResultHolder.success(stack);
@@ -196,8 +192,10 @@ public class EnergyGlove extends ItemEnergized {
                     fallingBlock.setNoGravity(true);
                     fallingBlock.dropItem = false;
 
-                    entity_distance = Math.max(MIN_DISTANCE, Math.min(fallingBlock.distanceTo(player), MAX_DISTANCE));
+                    double newDistance = Math.max(MIN_DISTANCE, Math.min(fallingBlock.distanceTo(player), MAX_DISTANCE));
+
                     tag.putInt("grabbedEntity", fallingBlock.getId());
+                    tag.putDouble("entityDistance", newDistance);
                     setTag(stack, tag);
                     return InteractionResultHolder.success(stack);
                 }
@@ -207,6 +205,42 @@ public class EnergyGlove extends ItemEnergized {
         }
 
         return InteractionResultHolder.success(stack);
+    }
+
+    // Пакет для обновления дистанции
+    public static class UpdateDistancePacket implements CustomPacketPayload {
+        public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("moremekanism", "update_distance");
+        public static final CustomPacketPayload.Type<UpdateDistancePacket> TYPE = new CustomPacketPayload.Type<>(ID);
+
+        private final double distance;
+
+        public UpdateDistancePacket(double distance) {
+            this.distance = distance;
+        }
+
+        public UpdateDistancePacket(FriendlyByteBuf buf) {
+            this.distance = buf.readDouble();
+        }
+
+        public void write(FriendlyByteBuf buf) {
+            buf.writeDouble(distance);
+        }
+
+        @Override
+        public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+
+        public static final StreamCodec<FriendlyByteBuf, UpdateDistancePacket> STREAM_CODEC = new StreamCodec<>() {
+            @Override
+            public UpdateDistancePacket decode(FriendlyByteBuf buf) {
+                return new UpdateDistancePacket(buf);
+            }
+            @Override
+            public void encode(FriendlyByteBuf buf, UpdateDistancePacket packet) {
+                packet.write(buf);
+            }
+        };
     }
 
     // Пакет для броска захваченной сущности
@@ -253,8 +287,32 @@ public class EnergyGlove extends ItemEnergized {
     @EventBusSubscriber(modid = "moremekanism")
     public static class NetworkRegistration {
         @SubscribeEvent
-        public static void register(final net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent event) {
+        public static void register(final RegisterPayloadHandlersEvent event) {
             final var registrar = event.registrar("1");
+
+            // Пакет для обновления дистанции
+            registrar.playToServer(
+                    UpdateDistancePacket.TYPE,
+                    UpdateDistancePacket.STREAM_CODEC,
+                    (packet, context) -> context.enqueueWork(() -> {
+                        Player player = context.player();
+                        if (player == null) return;
+
+                        ItemStack gloveStack = null;
+                        if (player.getMainHandItem().getItem() instanceof EnergyGlove) {
+                            gloveStack = player.getMainHandItem();
+                        } else if (player.getOffhandItem().getItem() instanceof EnergyGlove) {
+                            gloveStack = player.getOffhandItem();
+                        }
+
+                        if (gloveStack == null) return;
+
+                        EnergyGlove glove = (EnergyGlove) gloveStack.getItem();
+                        CompoundTag tag = glove.getOrCreateTag(gloveStack);
+                        tag.putDouble("entityDistance", packet.distance);
+                        glove.setTag(gloveStack, tag);
+                    })
+            );
 
             // Пакет для броска
             registrar.playToServer(
@@ -285,7 +343,7 @@ public class EnergyGlove extends ItemEnergized {
                         Entity entity = player.level().getEntity(entityId);
 
                         if (entity != null) {
-                            energyContainer.setEnergy(Math.round(currentEnergy - 100000));
+                            energyContainer.setEnergy(Math.round(currentEnergy - 250000));
 
                             tag.remove("grabbedEntity");
                             ((EnergyGlove) gloveStack.getItem()).setTag(gloveStack, tag);
@@ -357,7 +415,7 @@ public class EnergyGlove extends ItemEnergized {
 
                         if (currentEnergy < 500000) return;
 
-                        energyContainer.setEnergy(Math.round(currentEnergy - 500000));
+                        energyContainer.setEnergy(Math.round(currentEnergy - 1000000));
 
                         double radius = 5.0;
                         double pushStrength = 4.0;
@@ -412,13 +470,23 @@ public class EnergyGlove extends ItemEnergized {
 
             if (gloveStack == null) return;
 
-            CompoundTag tag = ((EnergyGlove) gloveStack.getItem()).getOrCreateTag(gloveStack);
+            EnergyGlove glove = (EnergyGlove) gloveStack.getItem();
+            CompoundTag tag = glove.getOrCreateTag(gloveStack);
             boolean hasGrabbedEntity = tag.contains("grabbedEntity");
 
             if (hasGrabbedEntity) {
                 event.setCanceled(true);
                 double delta = event.getScrollDeltaY();
-                ((EnergyGlove) gloveStack.getItem()).changeDistance(player, delta);
+
+                // Обновляем дистанцию на клиенте
+                double current = tag.getDouble("entityDistance");
+                if (current == 0) current = 1.0;
+                double newDistance = current + (delta * SCROLL_SPEED);
+                newDistance = Math.max(MIN_DISTANCE, Math.min(MAX_DISTANCE, newDistance));
+                tag.putDouble("entityDistance", newDistance);
+                glove.setTag(gloveStack, tag);
+
+                PacketDistributor.sendToServer(new UpdateDistancePacket(newDistance));
             }
         }
 
@@ -459,7 +527,6 @@ public class EnergyGlove extends ItemEnergized {
 
         AABB searchBox = player.getBoundingBox().inflate(range);
 
-        // Ищем все сущности: живых существ, предметы, снаряды и т.д.
         List<Entity> entities = player.level().getEntitiesOfClass(
                 Entity.class,
                 searchBox,
@@ -534,28 +601,6 @@ public class EnergyGlove extends ItemEnergized {
             IEnergyContainer energyContainer = StorageUtils.getEnergyContainer(gloveStack, 0);
             double currentEnergy = energyContainer.getEnergy();
 
-            if (currentEnergy < 1) {
-                int entityId = tag.getInt("grabbedEntity");
-                Entity grabbedEntity = player.level().getEntity(entityId);
-
-                if (grabbedEntity != null) {
-                    grabbedEntity.setNoGravity(false);
-                    if (grabbedEntity instanceof LivingEntity living) {
-                        living.setNoGravity(false);
-                    } else if (grabbedEntity instanceof net.minecraft.world.entity.projectile.Projectile projectile) {
-                        projectile.setNoGravity(false);
-                    } else if (grabbedEntity instanceof ItemEntity itemEntity) {
-                        itemEntity.setNoGravity(false);
-                        itemEntity.setPickUpDelay(10);
-                    }
-                }
-
-                tag.remove("grabbedEntity");
-                glove.setTag(gloveStack, tag);
-                return;
-            }
-            energyContainer.setEnergy(Math.round(currentEnergy - 2500));
-
             int entityId = tag.getInt("grabbedEntity");
             Entity grabbedEntity = player.level().getEntity(entityId);
 
@@ -565,7 +610,21 @@ public class EnergyGlove extends ItemEnergized {
                 return;
             }
 
-            double distance = entity_distance;
+            if (currentEnergy < 1 || grabbedEntity.distanceTo(player) > GRAB_RANGE){
+                grabbedEntity.setNoGravity(false);
+
+                if (grabbedEntity instanceof ItemEntity itemEntity)
+                    itemEntity.setPickUpDelay(10);
+
+                tag.remove("grabbedEntity");
+                glove.setTag(gloveStack, tag);
+                return;
+            }
+
+            energyContainer.setEnergy(Math.round(currentEnergy - 10000));
+
+            double distance = tag.getDouble("entityDistance");
+            if (distance == 0) distance = 1.0;
 
             Vec3 lookVec = player.getLookAngle();
             Vec3 targetPos = player.getEyePosition().add(lookVec.scale(distance));
@@ -576,15 +635,15 @@ public class EnergyGlove extends ItemEnergized {
             if (moveVector.length() > MOVE_SPEED)
                 moveVector = moveVector.normalize().scale(MOVE_SPEED);
 
-            grabbedEntity.setDeltaMovement(moveVector);
             grabbedEntity.hurtMarked = true;
+            grabbedEntity.setDeltaMovement(moveVector);
 
             float yaw = player.getYRot();
             grabbedEntity.setYRot(yaw);
 
-            if (grabbedEntity instanceof ItemEntity itemEntity) {
-                itemEntity.setPickUpDelay(100);
-            }
+            if (grabbedEntity instanceof ItemEntity itemEntity) itemEntity.setPickUpDelay(2);
+
+            grabbedEntity.resetFallDistance();
             grabbedEntity.setNoGravity(true);
         }
     }
