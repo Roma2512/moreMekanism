@@ -32,6 +32,12 @@ public class Items {
 
     public static final DeferredItem<Item> ENERGY_SHIELD_CASE = ITEMS.registerSimpleItem("energy_shield_case", new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON));
 
+    public static final ItemRegistryObject<MagneticFieldGenerator> MAGNETIC_FIELD_GENERATOR = ITEMS_MM.register("magnetic_field_generator", () -> new MagneticFieldGenerator(new Item.Properties().stacksTo(1)))
+            .addAttachedContainerCapabilities(ContainerType.ENERGY, () -> EnergyContainersBuilder.builder()
+                    .addBasic(ConstantPredicates.alwaysFalse(), ConstantPredicates.alwaysTrue(), () -> 10000L, () -> 1000000L)
+                    .build(), MekanismConfig.gear
+            );
+
     public static final ItemRegistryObject<EnergyGlove> ENERGY_GLOVE = ITEMS_MM.register("energy_glove", () -> new EnergyGlove(new Item.Properties().stacksTo(1)))
             .addAttachedContainerCapabilities(ContainerType.ENERGY, () -> EnergyContainersBuilder.builder()
                     .addBasic(ConstantPredicates.alwaysFalse(), ConstantPredicates.alwaysTrue(), () -> 1000000L, () -> 1000000000L)

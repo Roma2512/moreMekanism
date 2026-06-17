@@ -8,6 +8,7 @@
   "item.moremekanism.energy_shield_ultimate": "Ultimate energy shield",
   "item.moremekanism.energy_glove": "Electric glove",
   "item.moremekanism.antigravity_jetpack": "Antigravity jetpack",
+  "item.moremekanism.magnetic_field_generator": "Magnetic field generator",
 
   "key.category.moremekanism": "MoreMekanism",
   "key.moremekanism.switch_mode": "Toggle backpack mode",
@@ -15,4 +16,5 @@
   "jetpack.mode.moremekanism.elytra": "Elytra",
   "jetpack.mode.moremekanism.creative": "Creative",
   "jetpack.mode.moremekanism.display": "✈ Jetpack: %s"
+
 }

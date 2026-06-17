@@ -26,6 +26,7 @@ public class CreativeTab {
                         output.accept(Items.ENERGY_SHIELD_ADVANCED.get());
                         output.accept(Items.ENERGY_SHIELD_ELITE.get());
                         output.accept(Items.ENERGY_SHIELD_ULTIMATE.get());
+                        output.accept(Items.MAGNETIC_FIELD_GENERATOR.get());
                         output.accept(Items.ENERGY_GLOVE.get());
                         output.accept(Items.ANTIGRAVITY_JETPACK.get());
                     })
