@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BCB",
+    "DAA",
+    "BBB"
+  ],
+  "key": {
+    "A": {
+      "item": "mekanism:pellet_polonium"
+    },
+    "B": {
+      "tag": "c:ingots/steel"
+    },
+    "C": {
+      "item": "mekanism:basic_control_circuit"
+    },
+    "D": {
+      "item": "minecraft:tnt"
+    }
+  },
+  "result": {
+    "id": "moremekanism:nuclear_bomb",
+    "count": 1
+  }
+}

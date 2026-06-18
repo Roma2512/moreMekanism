@@ -1,0 +1,14 @@
+{
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "moremekanism:item/energy_shield_off"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "moremekanism:active": 1
+      },
+      "model": "moremekanism:item/magnetic_field_generator_on"
+    }
+  ]
+}

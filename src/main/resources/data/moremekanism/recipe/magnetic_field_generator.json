@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BDB",
+    "BCB",
+    "BAB"
+  ],
+  "key": {
+    "A": {
+      "item": "mekanism:energy_tablet"
+    },
+    "B": {
+      "tag": "c:ingots/steel"
+    },
+    "C": {
+      "item": "moremekanism:energy_shield_case"
+    },
+    "D": {
+      "item": "mekanism:alloy_atomic"
+    }
+  },
+  "result": {
+    "id": "moremekanism:magnetic_field_generator",
+    "count": 1
+  }
+}

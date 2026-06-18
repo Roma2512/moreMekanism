@@ -19,7 +19,7 @@ import java.util.concurrent.CompletableFuture;
 public class NuclearBomb extends Block {
 
     private static final int EXPLOSION_RADIUS = 150;
-    private static final float EXPLOSION_STRENGTH = 30.0F;
+    private static final float EXPLOSION_STRENGTH = 5.0F;
 
     public NuclearBomb(Properties properties) {
         super(properties);
@@ -68,7 +68,7 @@ public class NuclearBomb extends Block {
                         float explosionPowerAtDistance = (float) (EXPLOSION_STRENGTH * (0.2  - distance / radius));
 
                         // Получаем сопротивление блока взрыву
-                        float blastResistance = block.getExplosionResistance();
+                        float blastResistance = block.getExplosionResistance()/10;
 
                         // Проверяем, является ли блок водой, лавой или листвой
                         boolean isLeaves = state.is(BlockTags.LEAVES);

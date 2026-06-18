@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CDB",
+    "EAB",
+    "BEB"
+  ],
+  "key": {
+    "A": {
+      "item": "mekanism:energy_tablet"
+    },
+    "B": {
+      "item": "mekanism:hdpe_sheet"
+    },
+    "C": {
+      "item": "mekanism:ultimate_induction_provider"
+    },
+    "D": {
+      "item": "mekanism:alloy_atomic"
+    },
+    "E": {
+      "item": "mekanism:ultimate_control_circuit"
+    }
+  },
+  "result": {
+    "id": "moremekanism:energy_glove",
+    "count": 1
+  }
+}
