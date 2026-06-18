@@ -3,13 +3,13 @@ package ru.vanilaworld.moremekanism.blocks;
 import mekanism.api.radiation.IRadiationManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -20,18 +20,34 @@ public class NuclearBomb extends Block {
 
     private static final int EXPLOSION_RADIUS = 150;
     private static final float EXPLOSION_STRENGTH = 5.0F;
+    public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
 
     public NuclearBomb(Properties properties) {
         super(properties);
+        this.registerDefaultState(this.defaultBlockState().setValue(POWERED, false));
     }
 
     @Override
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
-                                               Player player, BlockHitResult hitResult) {
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(POWERED);
+    }
+
+    @Override
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos,
+                                   Block neighborBlock, BlockPos neighborPos,
+                                   boolean movedByPiston) {
         if (!level.isClientSide) {
-            explode(level, pos);
+            boolean powered = level.hasNeighborSignal(pos);
+            boolean wasPowered = state.getValue(POWERED);
+
+            if (powered && !wasPowered) {
+                // Блок получил сигнал редстоуна - взрываемся!
+                level.setBlock(pos, state.setValue(POWERED, true), 3);
+                explode(level, pos);
+            } else if (!powered && wasPowered) {
+                level.setBlock(pos, state.setValue(POWERED, false), 3);
+            }
         }
-        return InteractionResult.SUCCESS;
     }
 
     public void explode(Level level, BlockPos pos) {
@@ -65,10 +81,10 @@ public class NuclearBomb extends Block {
                         Block block = state.getBlock();
 
                         // Сила взрыва на текущем расстоянии (уменьшается с расстоянием)
-                        float explosionPowerAtDistance = (float) (EXPLOSION_STRENGTH * (0.2  - distance / radius));
+                        float explosionPowerAtDistance = (float) (EXPLOSION_STRENGTH * (0.2 - distance / radius));
 
                         // Получаем сопротивление блока взрыву
-                        float blastResistance = block.getExplosionResistance()/10;
+                        float blastResistance = block.getExplosionResistance() / 10;
 
                         // Проверяем, является ли блок водой, лавой или листвой
                         boolean isLeaves = state.is(BlockTags.LEAVES);
@@ -124,7 +140,7 @@ public class NuclearBomb extends Block {
                 if (server != null) {
                     server.execute(() -> {
                         if (level.isLoaded(finalPos)) {
-                            if (blockDistance.dirt) {
+                            if (blockDistance.dirt()) {
                                 level.setBlock(finalPos, Blocks.DIRT.defaultBlockState(), 3);
                             } else {
                                 level.setBlock(finalPos, Blocks.AIR.defaultBlockState(), 3);
@@ -145,7 +161,6 @@ public class NuclearBomb extends Block {
             }
         });
     }
-
 
     private record BlockDistance(BlockPos pos, double distance, float explosionPower, boolean dirt) {}
 }
