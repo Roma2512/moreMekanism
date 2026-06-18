@@ -21,8 +21,6 @@ public class Moremekanism {
     private static final Logger LOGGER = LogUtils.getLogger();
 
     public Moremekanism(IEventBus modEventBus, ModContainer modContainer) {
-        modEventBus.addListener(this::commonSetup);
-
         ArmorMaterials.ARMOR_MATERIALS.register(modEventBus);
         Blocks.BLOCKS.register(modEventBus);
         Items.ITEMS.register(modEventBus);
@@ -31,11 +29,6 @@ public class Moremekanism {
 
         NeoForge.EVENT_BUS.register(this);
 
-        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
-    }
-
-    private void commonSetup(final FMLCommonSetupEvent event) {
-        LOGGER.info(Config.magicNumberIntroduction + Config.magicNumber);
     }
 
     @SubscribeEvent

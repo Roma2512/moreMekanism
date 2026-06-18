@@ -5,6 +5,7 @@ import mekanism.api.radiation.IRadiationSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -105,7 +106,6 @@ public class Radiation {
                     for (IRadiationSource source : sources) {
                         BlockPos sourcePos = source.getPosition();
                         double magnitude = source.getMagnitude();
-                        //System.out.println(Math.round(magnitude*0.01));
                         for (int i = 0; i < Math.round(magnitude*0.03); i++){
                             clearRandomBlock(sourcePos, level);
                         }
@@ -140,7 +140,9 @@ public class Radiation {
     public static void onEntityJoinWorld(EntityJoinLevelEvent event) {
         if (event.getEntity() instanceof net.minecraft.world.entity.player.Player player) return;
 
-        if (0.1 < IRadiationManager.INSTANCE.getRadiationLevel(event.getLevel(), event.getEntity().blockPosition()))
-            event.setCanceled(true);
+        if (event.getEntity() instanceof LivingEntity living){
+            if (0.1 < IRadiationManager.INSTANCE.getRadiationLevel(event.getLevel(), event.getEntity().blockPosition()))
+                event.setCanceled(true);
+        }
     }
 }

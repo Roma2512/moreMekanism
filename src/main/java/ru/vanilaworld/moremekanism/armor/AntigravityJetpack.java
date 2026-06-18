@@ -139,7 +139,7 @@ public class AntigravityJetpack extends ItemSpecialArmor {
                         energy.setEnergy(energy.getEnergy() - 10000);
                     }
                 } else{
-                    if (!player.isCreative()) {
+                    if (!player.isCreative() && !player.isSpectator()) {
                         player.getAbilities().mayfly = false;
                         player.getAbilities().flying = false;
                         player.onUpdateAbilities();
