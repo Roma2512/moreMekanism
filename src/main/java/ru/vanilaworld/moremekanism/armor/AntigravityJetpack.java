@@ -1,17 +1,10 @@
 package ru.vanilaworld.moremekanism.armor;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import mekanism.api.energy.IEnergyContainer;
-import mekanism.api.text.EnumColor;
-import mekanism.common.MekanismLang;
 import mekanism.common.config.MekanismConfig;
 import mekanism.common.item.gear.ItemSpecialArmor;
-import mekanism.common.item.interfaces.IHasConditionalAttributes;
 import mekanism.common.util.StorageUtils;
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.core.Holder;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -24,18 +17,16 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
-import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import org.jetbrains.annotations.NotNull;
-import org.lwjgl.glfw.GLFW;
+import ru.vanilaworld.moremekanism.Keybinds;
 
 import java.util.List;
 import java.util.Map;
@@ -47,15 +38,6 @@ public class AntigravityJetpack extends ItemSpecialArmor {
     // Хранение состояния игроков
     private static final Map<UUID, Boolean> CREATIVE_MODE = new ConcurrentHashMap<>();
     private static final Map<UUID, Boolean> W_KEY_STATE = new ConcurrentHashMap<>();
-
-    // Клавиша для переключения режима
-    public static KeyMapping switchModeKey = new KeyMapping(
-            "key.moremekanism.switch_mode",
-            KeyConflictContext.IN_GAME,
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_RIGHT_ALT,
-            "key.category.moremekanism"
-    );
 
     public AntigravityJetpack(Holder<ArmorMaterial> material, Type type, Properties properties) {
         super(material, type, properties);
@@ -125,20 +107,21 @@ public class AntigravityJetpack extends ItemSpecialArmor {
         return false;
     }
 
-
     @EventBusSubscriber(modid = "moremekanism")
     public static class PlayerTickHandler {
         @SubscribeEvent
         public static void onPlayerTick(PlayerTickEvent.Post event) {
-            if (event.getEntity() instanceof Player player){
+            if (event.getEntity() instanceof Player player) {
                 if (isCreativeMode(player) && hasJetpack(player)) {
                     player.getAbilities().mayfly = true;
                     player.onUpdateAbilities();
-                    if (player.getAbilities().flying){
+                    if (player.getAbilities().flying) {
                         IEnergyContainer energy = StorageUtils.getEnergyContainer(player.getInventory().armor.get(2), 0);
-                        energy.setEnergy(energy.getEnergy() - 10000);
+                        if (energy != null) {
+                            energy.setEnergy(energy.getEnergy() - 10000);
+                        }
                     }
-                } else{
+                } else {
                     if (!player.isCreative() && !player.isSpectator()) {
                         player.getAbilities().mayfly = false;
                         player.getAbilities().flying = false;
@@ -181,17 +164,26 @@ public class AntigravityJetpack extends ItemSpecialArmor {
 
         private final boolean pressed;
 
-        public WKeyPacket(boolean pressed) { this.pressed = pressed; }
+        public WKeyPacket(boolean pressed) {
+            this.pressed = pressed;
+        }
 
         public static final StreamCodec<FriendlyByteBuf, WKeyPacket> STREAM_CODEC = new StreamCodec<>() {
             @Override
-            public WKeyPacket decode(FriendlyByteBuf buf) { return new WKeyPacket(buf.readBoolean()); }
+            public WKeyPacket decode(FriendlyByteBuf buf) {
+                return new WKeyPacket(buf.readBoolean());
+            }
+
             @Override
-            public void encode(FriendlyByteBuf buf, WKeyPacket packet) { buf.writeBoolean(packet.pressed); }
+            public void encode(FriendlyByteBuf buf, WKeyPacket packet) {
+                buf.writeBoolean(packet.pressed);
+            }
         };
 
         @Override
-        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
     }
 
     // ==================== ПАКЕТ ДЛЯ ПЕРЕКЛЮЧЕНИЯ РЕЖИМА ====================
@@ -201,13 +193,19 @@ public class AntigravityJetpack extends ItemSpecialArmor {
 
         public static final StreamCodec<FriendlyByteBuf, ModeSwitchPacket> STREAM_CODEC = new StreamCodec<>() {
             @Override
-            public ModeSwitchPacket decode(FriendlyByteBuf buf) { return new ModeSwitchPacket(); }
+            public ModeSwitchPacket decode(FriendlyByteBuf buf) {
+                return new ModeSwitchPacket();
+            }
+
             @Override
-            public void encode(FriendlyByteBuf buf, ModeSwitchPacket packet) {}
+            public void encode(FriendlyByteBuf buf, ModeSwitchPacket packet) {
+            }
         };
 
         @Override
-        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
     }
 
     // ==================== РЕГИСТРАЦИЯ ПАКЕТОВ ====================
@@ -242,15 +240,6 @@ public class AntigravityJetpack extends ItemSpecialArmor {
         }
     }
 
-    // ==================== РЕГИСТРАЦИЯ КЛАВИШИ (КЛИЕНТ) ====================
-    @EventBusSubscriber(modid = "moremekanism", value = Dist.CLIENT)
-    public static class KeyBindingRegistration {
-        @SubscribeEvent
-        public static void registerKeys(RegisterKeyMappingsEvent event) {
-            event.register(switchModeKey);
-        }
-    }
-
     // ==================== HUD ОТОБРАЖЕНИЕ РЕЖИМА ====================
     @EventBusSubscriber(modid = "moremekanism", value = Dist.CLIENT)
     public static class HudDisplay {
@@ -265,17 +254,14 @@ public class AntigravityJetpack extends ItemSpecialArmor {
                         Player player = mc.player;
                         if (!hasJetpack(player)) return;
 
-                        // Получаем размеры экрана
                         int screenWidth = mc.getWindow().getGuiScaledWidth();
                         int screenHeight = mc.getWindow().getGuiScaledHeight();
 
-                        // Позиция справа от хотбара (хотбар обычно 182px шириной, центр экрана)
                         int hotbarWidth = 182;
                         int hotbarX = (screenWidth - hotbarWidth) / 2;
-                        int textX = hotbarX + hotbarWidth + 8; // Справа от хотбара с отступом 8px
-                        int textY = screenHeight - 25; // На уровне хотбара
+                        int textX = hotbarX + hotbarWidth + 8;
+                        int textY = screenHeight - 25;
 
-                        // Получаем локализованное название режима
                         Component modeText;
                         if (isCreativeMode(player)) {
                             modeText = Component.translatable("jetpack.mode.moremekanism.creative");
@@ -283,15 +269,12 @@ public class AntigravityJetpack extends ItemSpecialArmor {
                             modeText = Component.translatable("jetpack.mode.moremekanism.elytra");
                         }
 
-                        // Полный текст с иконкой
                         Component displayText = Component.translatable("jetpack.mode.moremekanism.display", modeText);
 
-                        // Рисуем фон (полупрозрачный чёрный прямоугольник)
                         int textWidth = mc.font.width(displayText);
                         guiGraphics.fill(textX - 4, textY - 2, textX + textWidth + 4, textY + mc.font.lineHeight + 2, 0x80000000);
 
-                        // Рисуем текст с цветом в зависимости от режима
-                        int color = isCreativeMode(player) ? 0x55FF55 : 0xFFFF55; // Зелёный или жёлтый
+                        int color = isCreativeMode(player) ? 0x55FF55 : 0xFFFF55;
                         guiGraphics.drawString(mc.font, displayText, textX, textY, color, true);
                     }
             );
@@ -319,13 +302,11 @@ public class AntigravityJetpack extends ItemSpecialArmor {
             }
 
             // Проверка нажатия клавиши переключения режима
-            if (Minecraft.getInstance().player != null) {
-                boolean switchPressed = switchModeKey.isDown();
-                if (switchPressed && !lastSwitchState) {
-                    PacketDistributor.sendToServer(new ModeSwitchPacket());
-                }
-                lastSwitchState = switchPressed;
+            boolean switchPressed = Keybinds.SWITCH_MODE_KEY.isDown();
+            if (switchPressed && !lastSwitchState) {
+                PacketDistributor.sendToServer(new ModeSwitchPacket());
             }
+            lastSwitchState = switchPressed;
         }
     }
 }
