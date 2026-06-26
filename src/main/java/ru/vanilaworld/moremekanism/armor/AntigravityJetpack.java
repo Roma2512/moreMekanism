@@ -22,6 +22,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -36,8 +37,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public class AntigravityJetpack extends ItemSpecialArmor {
 
     // Хранение состояния игроков
-    private static final Map<UUID, Boolean> CREATIVE_MODE = new ConcurrentHashMap<>();
     private static final Map<UUID, Boolean> W_KEY_STATE = new ConcurrentHashMap<>();
+    private static final Map<UUID, Boolean> JETPACK_EQUIPPED = new ConcurrentHashMap<>();
 
     public AntigravityJetpack(Holder<ArmorMaterial> material, Type type, Properties properties) {
         super(material, type, properties);
@@ -63,25 +64,21 @@ public class AntigravityJetpack extends ItemSpecialArmor {
         return MekanismConfig.client.energyColor.get();
     }
 
-    private static boolean isCreativeMode(Player player) {
-        return CREATIVE_MODE.getOrDefault(player.getUUID(), false);
-    }
-
-    private static void setCreativeMode(Player player, boolean mode) {
-        if (mode) {
-            CREATIVE_MODE.put(player.getUUID(), true);
-        } else {
-            CREATIVE_MODE.remove(player.getUUID());
-        }
-    }
-
     private static boolean isWPressed(Player player) {
         return W_KEY_STATE.getOrDefault(player.getUUID(), false);
     }
 
     private static boolean hasJetpack(Player player) {
-        ItemStack chestplate = player.getInventory().getArmor(2);
+        ItemStack chestplate = player.getInventory().getArmor(EquipmentSlot.CHEST.getIndex());
         return chestplate.getItem() instanceof AntigravityJetpack;
+    }
+
+    private static IEnergyContainer getJetpackEnergy(Player player) {
+        ItemStack chestplate = player.getInventory().getArmor(EquipmentSlot.CHEST.getIndex());
+        if (chestplate.getItem() instanceof AntigravityJetpack) {
+            return StorageUtils.getEnergyContainer(chestplate, 0);
+        }
+        return null;
     }
 
     @Override
@@ -98,38 +95,13 @@ public class AntigravityJetpack extends ItemSpecialArmor {
             energy.setEnergy(energy.getEnergy() - 10000);
 
             if (entity instanceof Player player) {
-                if (!isCreativeMode(player)) {
+                if (!player.getAbilities().mayfly) {
                     handleElytraFlight(player);
                     return true;
                 }
             }
         }
         return false;
-    }
-
-    @EventBusSubscriber(modid = "moremekanism")
-    public static class PlayerTickHandler {
-        @SubscribeEvent
-        public static void onPlayerTick(PlayerTickEvent.Post event) {
-            if (event.getEntity() instanceof Player player) {
-                if (isCreativeMode(player) && hasJetpack(player)) {
-                    player.getAbilities().mayfly = true;
-                    player.onUpdateAbilities();
-                    if (player.getAbilities().flying) {
-                        IEnergyContainer energy = StorageUtils.getEnergyContainer(player.getInventory().armor.get(2), 0);
-                        if (energy != null) {
-                            energy.setEnergy(energy.getEnergy() - 10000);
-                        }
-                    }
-                } else {
-                    if (!player.isCreative() && !player.isSpectator()) {
-                        player.getAbilities().mayfly = false;
-                        player.getAbilities().flying = false;
-                        player.onUpdateAbilities();
-                    }
-                }
-            }
-        }
     }
 
     private static void handleElytraFlight(Player player) {
@@ -232,8 +204,8 @@ public class AntigravityJetpack extends ItemSpecialArmor {
                     context.enqueueWork(() -> {
                         Player player = context.player();
                         if (player != null && hasJetpack(player)) {
-                            boolean newMode = !isCreativeMode(player);
-                            setCreativeMode(player, newMode);
+                            player.getAbilities().mayfly = !player.getAbilities().mayfly;
+                            player.onUpdateAbilities();
                         }
                     })
             );
@@ -263,7 +235,7 @@ public class AntigravityJetpack extends ItemSpecialArmor {
                         int textY = screenHeight - 25;
 
                         Component modeText;
-                        if (isCreativeMode(player)) {
+                        if (player.getAbilities().mayfly) {
                             modeText = Component.translatable("jetpack.mode.moremekanism.creative");
                         } else {
                             modeText = Component.translatable("jetpack.mode.moremekanism.elytra");
@@ -274,7 +246,7 @@ public class AntigravityJetpack extends ItemSpecialArmor {
                         int textWidth = mc.font.width(displayText);
                         guiGraphics.fill(textX - 4, textY - 2, textX + textWidth + 4, textY + mc.font.lineHeight + 2, 0x80000000);
 
-                        int color = isCreativeMode(player) ? 0x55FF55 : 0xFFFF55;
+                        int color = player.getAbilities().mayfly ? 0x55FF55 : 0xFFFF55;
                         guiGraphics.drawString(mc.font, displayText, textX, textY, color, true);
                     }
             );
@@ -307,6 +279,70 @@ public class AntigravityJetpack extends ItemSpecialArmor {
                 PacketDistributor.sendToServer(new ModeSwitchPacket());
             }
             lastSwitchState = switchPressed;
+        }
+    }
+
+    // ==================== ОСНОВНОЙ ОБРАБОТЧИК СОБЫТИЙ ====================
+    @EventBusSubscriber(modid = "moremekanism")
+    public static class EventHandler {
+
+        @SubscribeEvent
+        public static void onPlayerTick(PlayerTickEvent.Post event) {
+            Player player = event.getEntity();
+            if (player == null) return;
+
+            UUID playerId = player.getUUID();
+            boolean hasJetpack = hasJetpack(player);
+
+            // ========== 1. ОБРАБОТКА СНЯТИЯ БРОНИ ==========
+            if (!hasJetpack && player.getAbilities().mayfly) {
+                if (JETPACK_EQUIPPED.getOrDefault(playerId, false)) {
+                    // Выключаем режим полета
+                    player.getAbilities().mayfly = false;
+                    player.getAbilities().flying = false;
+                    player.onUpdateAbilities();
+
+                    // Очищаем состояния
+                    W_KEY_STATE.remove(playerId);
+                    JETPACK_EQUIPPED.remove(playerId);
+                }
+                return;
+            }
+
+            // Отмечаем, что джетпак надет
+            if (hasJetpack) {
+                JETPACK_EQUIPPED.put(playerId, true);
+            }
+
+            // ========== 2. ПРОВЕРКА ЭНЕРГИИ ==========
+            if (hasJetpack && player.getAbilities().mayfly) {
+                IEnergyContainer energy = getJetpackEnergy(player);
+
+                // Если энергии нет - выключаем полет
+                if (energy == null || energy.getEnergy() <= 0) {
+                    player.getAbilities().mayfly = false;
+                    player.getAbilities().flying = false;
+                    player.onUpdateAbilities();
+                }
+            }
+
+            // ========== 3. РАСХОД ЭНЕРГИИ В РЕЖИМЕ ПОЛЕТА ==========
+            if (hasJetpack && player.getAbilities().mayfly && player.getAbilities().flying) {
+                IEnergyContainer energy = getJetpackEnergy(player);
+                if (energy != null && energy.getEnergy() > 0) {
+                    energy.setEnergy(energy.getEnergy() - 10000);
+                }
+            }
+        }
+
+        @SubscribeEvent
+        public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+            Player player = event.getEntity();
+            if (player != null) {
+                UUID playerId = player.getUUID();
+                W_KEY_STATE.remove(playerId);
+                JETPACK_EQUIPPED.remove(playerId);
+            }
         }
     }
 }

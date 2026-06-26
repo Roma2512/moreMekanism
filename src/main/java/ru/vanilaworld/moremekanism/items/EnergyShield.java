@@ -115,7 +115,7 @@ public class EnergyShield extends ItemEnergized {
             if (!(event.getSource().getEntity() instanceof FallingBlockEntity)) return;
 
             if (event.getOriginalAmount() > 10){
-                event.setAmount(event.getOriginalAmount()/2);
+                event.setAmount((10-event.getOriginalAmount())/8);
             } else {
                 event.setCanceled(true);;
             }

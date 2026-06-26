@@ -109,8 +109,8 @@ public class EnergyShieldElite extends ItemEnergized {
             IEnergyContainer energyContainer = StorageUtils.getEnergyContainer(shieldStack, 0);
             energyContainer.setEnergy(energyContainer.getEnergy() - 100000);
 
-            if (event.getOriginalAmount() > 30){
-                event.setAmount(event.getOriginalAmount()/4);
+            if (event.getOriginalAmount() > 50){
+                event.setAmount((50-event.getOriginalAmount())/10);
             } else {
                 event.setCanceled(true);;
             }
