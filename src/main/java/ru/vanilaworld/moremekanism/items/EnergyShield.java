@@ -79,7 +79,7 @@ public class EnergyShield extends ItemEnergized {
                 if (isActive) {
                     if (fireTick > 0) fireTick--;
                     IEnergyContainer energyContainer = StorageUtils.getEnergyContainer(stack, 0);
-                    energyContainer.setEnergy(energyContainer.getEnergy() - 250000);
+                    energyContainer.setEnergy(energyContainer.getEnergy() - 100000);
                     player.setRemainingFireTicks(fireTick);
                     if (energyContainer.getEnergy() <= 0) {
                         tag.putBoolean(ACTIVE_TAG, false);
@@ -114,7 +114,7 @@ public class EnergyShield extends ItemEnergized {
             if (event.getSource().getEntity() == null) return;
             if (!(event.getSource().getEntity() instanceof FallingBlockEntity)) return;
 
-            if (event.getOriginalAmount() > 10){
+            if (event.getOriginalAmount() < 10){
                 event.setAmount((10-event.getOriginalAmount())/8);
             } else {
                 event.setCanceled(true);;
