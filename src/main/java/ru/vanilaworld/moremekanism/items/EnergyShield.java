@@ -79,7 +79,7 @@ public class EnergyShield extends ItemEnergized {
                 if (isActive) {
                     if (fireTick > 0) fireTick--;
                     IEnergyContainer energyContainer = StorageUtils.getEnergyContainer(stack, 0);
-                    energyContainer.setEnergy(energyContainer.getEnergy() - 100000);
+                    energyContainer.setEnergy(energyContainer.getEnergy() - 150000);
                     player.setRemainingFireTicks(fireTick);
                     if (energyContainer.getEnergy() <= 0) {
                         tag.putBoolean(ACTIVE_TAG, false);
