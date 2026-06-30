@@ -105,14 +105,14 @@ public class EnergyShieldAdvanced extends ItemEnergized {
             if (customData == null) return;
             CompoundTag tag = customData.copyTag();
             if (!tag.getBoolean("active")) return;
-            if (event.getSource().getEntity() == null && !(event.getSource().getEntity() instanceof FallingBlockEntity)) return;
+            if (event.getSource().getEntity() == null) return;
             IEnergyContainer energyContainer = StorageUtils.getEnergyContainer(shieldStack, 0);
             energyContainer.setEnergy(energyContainer.getEnergy() - 500000);
 
-            if (event.getOriginalAmount() < 30){
-                event.setAmount((30-event.getOriginalAmount())/6);
+            if (event.getOriginalAmount() > 20){
+                event.setAmount((event.getOriginalAmount()-20)/8);
             } else {
-                event.setCanceled(true);;
+                event.setCanceled(true);
             }
         }
     }
