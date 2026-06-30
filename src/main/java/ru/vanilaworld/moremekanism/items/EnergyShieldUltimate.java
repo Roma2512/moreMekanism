@@ -104,7 +104,7 @@ public class EnergyShieldUltimate extends ItemEnergized {
             if (customData == null) return;
             CompoundTag tag = customData.copyTag();
             if (!tag.getBoolean("active")) return;
-            if (event.getSource().getEntity() == null && !(event.getSource().getEntity() instanceof FallingBlockEntity)) return;
+            if (event.getSource().getEntity() == null) return;
             IEnergyContainer energyContainer = StorageUtils.getEnergyContainer(shieldStack, 0);
             energyContainer.setEnergy(energyContainer.getEnergy() - Math.round(10000*event.getOriginalAmount()));
 
