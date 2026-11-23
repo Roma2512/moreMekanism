@@ -28,6 +28,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import org.jetbrains.annotations.NotNull;
 import ru.vanilaworld.moremekanism.Keybinds;
+import ru.vanilaworld.moremekanism.jetpack.AntigravityJetpackNetwork;
 
 import java.util.List;
 import java.util.Map;
@@ -66,6 +67,10 @@ public class AntigravityJetpack extends ItemSpecialArmor {
 
     private static boolean isWPressed(Player player) {
         return W_KEY_STATE.getOrDefault(player.getUUID(), false);
+    }
+
+    public static boolean isWPressedServer(Player player) {
+        return isWPressed(player);
     }
 
     private static boolean hasJetpack(Player player) {
@@ -206,6 +211,7 @@ public class AntigravityJetpack extends ItemSpecialArmor {
                         if (player != null && hasJetpack(player)) {
                             player.getAbilities().mayfly = !player.getAbilities().mayfly;
                             player.onUpdateAbilities();
+                            AntigravityJetpackNetwork.notifyModeSwitch(player, player.getAbilities().mayfly);
                         }
                     })
             );

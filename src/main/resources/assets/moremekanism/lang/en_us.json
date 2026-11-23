@@ -15,6 +15,7 @@
 
   "jetpack.mode.moremekanism.elytra": "Elytra",
   "jetpack.mode.moremekanism.creative": "Creative",
-  "jetpack.mode.moremekanism.display": "✈ Jetpack: %s"
+  "jetpack.mode.moremekanism.display": "✈ Jetpack: %s",
 
+  "glove.moremekanism.too_heavy": "Object is too heavy! (Mass: %s / %s)"
 }

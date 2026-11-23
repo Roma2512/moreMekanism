@@ -22,6 +22,8 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import ru.vanilaworld.moremekanism.Moremekanism;
 import ru.vanilaworld.moremekanism.registration.Items;
+import ru.vanilaworld.moremekanism.shield.EnergyShieldNetwork;
+import ru.vanilaworld.moremekanism.shield.EnergyShieldTier;
 
 public class EnergyShieldAdvanced extends ItemEnergized {
 
@@ -53,6 +55,7 @@ public class EnergyShieldAdvanced extends ItemEnergized {
             boolean isActive = tag.getBoolean(ACTIVE_TAG);
             tag.putBoolean(ACTIVE_TAG, !isActive);
             stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+            EnergyShieldNetwork.syncPlayerShield(player, true);
         }
 
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
@@ -80,6 +83,7 @@ public class EnergyShieldAdvanced extends ItemEnergized {
                     if (energyContainer.getEnergy() <= 0) {
                         tag.putBoolean(ACTIVE_TAG, false);
                         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+                        EnergyShieldNetwork.syncPlayerShield(player, true);
                     }
                 }
             }
@@ -114,6 +118,7 @@ public class EnergyShieldAdvanced extends ItemEnergized {
             } else {
                 event.setCanceled(true);
             }
+            EnergyShieldNetwork.notifyImpact(player, event.getSource(), event.getOriginalAmount(), EnergyShieldTier.ADVANCED);
         }
     }
 

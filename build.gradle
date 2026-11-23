@@ -97,6 +97,10 @@ dependencies {
     // runtimeOnly "mekanism:Mekanism:1.21.1-10.7.7.64:additions"
     runtimeOnly "mekanism:Mekanism:1.21.1-10.7.19.85:generators"
     runtimeOnly "mekanism:Mekanism:1.21.1-10.7.19.85:tools"
+
+    // Опциональная совместимость с Sable (SubLevel)
+    compileOnly "dev.ryanhcode.sable:sable-neoforge-1.21.1:2.0.6"
+    compileOnly "dev.ryanhcode.sable-companion:sable-companion-common-1.21.1:1.6.0"
 }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
