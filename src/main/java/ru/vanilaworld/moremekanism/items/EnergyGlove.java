@@ -700,12 +700,6 @@ public class EnergyGlove extends ItemEnergized {
         );
     }
 
-    @Override
-    public boolean isFoil(ItemStack stack) {
-        CompoundTag tag = getOrCreateTag(stack);
-        return tag.contains("grabbedEntity") || tag.hasUUID(EnergyGloveNetwork.GRABBED_SUBLEVEL_TAG);
-    }
-
     @EventBusSubscriber(modid = "moremekanism")
     public static class PlayerTickHandler {
         @SubscribeEvent

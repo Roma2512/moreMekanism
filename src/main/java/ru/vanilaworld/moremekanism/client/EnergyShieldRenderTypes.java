@@ -18,6 +18,12 @@ public final class EnergyShieldRenderTypes extends RenderType {
             ResourceLocation.fromNamespaceAndPath(Moremekanism.MODID, "textures/effect/energy_pixel_band.png");
     public static final ResourceLocation WIND_TEXTURE =
             ResourceLocation.fromNamespaceAndPath(Moremekanism.MODID, "textures/effect/wind_pixel_ribbon.png");
+    public static final ResourceLocation NUKE_FIREBALL_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath(Moremekanism.MODID, "textures/effect/nuke_fireball_pixel.png");
+    public static final ResourceLocation NUKE_CLOUD_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath(Moremekanism.MODID, "textures/effect/nuke_cloud_pixel.png");
+    public static final ResourceLocation NUKE_SHOCKWAVE_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath(Moremekanism.MODID, "textures/effect/nuke_shockwave_pixel.png");
 
     private EnergyShieldRenderTypes(String name, VertexFormat format, VertexFormat.Mode mode,
                                     int bufferSize, boolean affectsCrumbling, boolean sortOnUpload,
@@ -123,5 +129,21 @@ public final class EnergyShieldRenderTypes extends RenderType {
 
     public static RenderType windRibbonPixelTranslucent() {
         return PIXEL_TRANSLUCENT_NOCULL_CACHE.apply(WIND_TEXTURE);
+    }
+
+    public static RenderType nukeFireballAdditive() {
+        return PIXEL_ADDITIVE_CACHE.apply(NUKE_FIREBALL_TEXTURE);
+    }
+
+    public static RenderType nukeCloudTranslucent() {
+        return PIXEL_TRANSLUCENT_NOCULL_CACHE.apply(NUKE_CLOUD_TEXTURE);
+    }
+
+    public static RenderType nukeShockwaveTranslucent() {
+        return PIXEL_TRANSLUCENT_NOCULL_CACHE.apply(NUKE_SHOCKWAVE_TEXTURE);
+    }
+
+    public static RenderType nukeShockwaveAdditive() {
+        return PIXEL_ADDITIVE_CACHE.apply(NUKE_SHOCKWAVE_TEXTURE);
     }
 }

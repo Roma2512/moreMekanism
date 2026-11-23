@@ -213,9 +213,9 @@ public final class EnergyGloveRenderer {
         float bodyYawRad = (float) Math.toRadians(Mth.lerp(partialTick, player.yBodyRotO, player.yBodyRot));
         Vec3 bodyRight = new Vec3(-Math.cos(bodyYawRad), 0.0, -Math.sin(bodyYawRad));
 
-        return new Vec3(px, py + player.getBbHeight() * 0.72, pz)
-                .add(bodyRight.scale(0.38 * sideSign))
-                .add(look.scale(0.52));
+        return new Vec3(px, py + player.getBbHeight() * 0.80, pz)
+                .add(bodyRight.scale(0.30 * sideSign))
+                .add(look.scale(0.68));
     }
 
     private static void renderTelekinesisBeam(PoseStack poseStack, VertexConsumer bandBuf,
