@@ -71,11 +71,11 @@ public final class SableGloveCompat {
     }
 
     @Nullable
-    public static Vec3 throwSubLevel(ServerLevel level, UUID subLevelId, Vec3 lookVec) {
+    public static Vec3 throwSubLevel(ServerLevel level, UUID subLevelId, Vec3 lookVec, Vec3 playerEyePos) {
         if (!isSableLoaded()) {
             return null;
         }
-        return SableGloveCompatImpl.throwSubLevel(level, subLevelId, lookVec);
+        return SableGloveCompatImpl.throwSubLevel(level, subLevelId, lookVec, playerEyePos);
     }
 
     public static void pushNearbySubLevels(ServerLevel level, Player player, double radius, double pushStrength) {

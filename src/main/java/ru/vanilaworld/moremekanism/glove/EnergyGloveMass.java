@@ -11,16 +11,38 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Unified mass estimation and lift-resistance physics for EnergyGlove (entities, blocks, and Sable SubLevels).
+ * Unified mass estimation, distance-based power attenuation, and lift-resistance physics
+ * for EnergyGlove (entities, blocks, and Sable SubLevels).
  * Uses Sable's block-mass scale (normal block ~ 1.0, heavy ~ 2.0, super_heavy ~ 4.0, bedrock ~ 1000.0).
  */
 public final class EnergyGloveMass {
 
-    /** Maximum mass the EnergyGlove can lift. Anything heavier cannot be lifted at all. */
+    /** Nominal maximum mass the EnergyGlove can lift at medium range (~20m). */
     public static final double MAX_LIFT_MASS = 200.0;
 
-    /** Mass threshold below which lifting feels effortless and snappy. */
+    /** Nominal mass threshold below which lifting feels effortless and snappy. */
     public static final double STRAIN_START_MASS = 10.0;
+
+    /** Distance (blocks) within which the glove delivers peak close-range power. */
+    public static final double CLOSE_POWER_RANGE = 2.5;
+
+    /** Peak power multiplier up close (1.85x nominal -> up to 370 lift mass & stronger throws/pushes). */
+    public static final double CLOSE_POWER_MULTIPLIER = 1.85;
+
+    /** Distance beyond CLOSE_POWER_RANGE where excess power drops by half. */
+    public static final double HALF_POWER_DISTANCE = 18.0;
+
+    /** Falloff exponent controlling how rapidly power attenuates with distance. */
+    public static final double POWER_FALLOFF_EXPONENT = 1.35;
+
+    /** Minimum power floor at extreme range so light targets remain manipulable. */
+    public static final double MIN_POWER_MULTIPLIER = 0.12;
+
+    /** Small hysteresis margin while already holding an object to avoid 1-tick inertia snap-offs. */
+    public static final double HOLD_OVERLOAD_HYSTERESIS = 1.05;
+
+    /** Reference distance where computeDistancePower(d) ≈ 1.0. */
+    private static final double NOMINAL_DISTANCE = 20.0;
 
     private EnergyGloveMass() {
     }
@@ -61,61 +83,152 @@ public final class EnergyGloveMass {
         return Math.max(0.5, Math.min(95.0, mass));
     }
 
+    /**
+     * Distance-based power multiplier: peaks at {@link #CLOSE_POWER_MULTIPLIER} up close
+     * (&lt;= {@link #CLOSE_POWER_RANGE} blocks), equals ~1.0 around 20 blocks, and decays smoothly
+     * toward {@link #MIN_POWER_MULTIPLIER} at long range.
+     */
+    public static double computeDistancePower(double distance) {
+        double excess = Math.max(0.0, distance - CLOSE_POWER_RANGE);
+        if (excess <= 0.0) {
+            return CLOSE_POWER_MULTIPLIER;
+        }
+        double decay = Math.pow(excess / HALF_POWER_DISTANCE, POWER_FALLOFF_EXPONENT);
+        return MIN_POWER_MULTIPLIER + (CLOSE_POWER_MULTIPLIER - MIN_POWER_MULTIPLIER) / (1.0 + decay);
+    }
+
+    /**
+     * Distance power normalized into [0, 1] relative to peak close-range output (1.0 up close).
+     */
+    public static double computeNormalizedPower(double distance) {
+        return Mth.clamp(computeDistancePower(distance) / CLOSE_POWER_MULTIPLIER, 0.0, 1.0);
+    }
+
+    /**
+     * Effective maximum lift mass at the given distance from the player.
+     */
+    public static double getEffectiveMaxLiftMass(double distance) {
+        return MAX_LIFT_MASS * computeDistancePower(distance);
+    }
+
     public static boolean isTooHeavy(double mass) {
         return mass > MAX_LIFT_MASS;
     }
 
+    public static boolean isTooHeavy(double mass, double distance) {
+        return mass > getEffectiveMaxLiftMass(distance);
+    }
+
+    public static boolean isTooHeavyToHold(double mass, double distance) {
+        return mass > getEffectiveMaxLiftMass(distance) * HOLD_OVERLOAD_HYSTERESIS;
+    }
+
     /**
-     * Normalized strain ratio in [0, 1]: 0 for light objects (<= STRAIN_START_MASS), 1 at MAX_LIFT_MASS.
+     * Normalized strain ratio in [0, 1]: 0 for light objects, 1 at effective max lift mass for the distance.
      */
     public static float computeLoadRatio(double mass) {
-        if (mass <= STRAIN_START_MASS) {
+        return computeLoadRatio(mass, NOMINAL_DISTANCE);
+    }
+
+    public static float computeLoadRatio(double mass, double distance) {
+        double power = computeDistancePower(distance);
+        double effectiveMax = MAX_LIFT_MASS * power;
+        double effectiveStart = STRAIN_START_MASS * power;
+        if (mass <= effectiveStart) {
             return 0.0f;
         }
-        double norm = (mass - STRAIN_START_MASS) / (MAX_LIFT_MASS - STRAIN_START_MASS);
+        double norm = (mass - effectiveStart) / Math.max(1.0, effectiveMax - effectiveStart);
         return (float) Mth.clamp(norm, 0.0, 1.0);
     }
 
     /**
-     * Smooth mobility multiplier in [~0.04, 1.0]: 1.0 for light objects, drops steeply near MAX_LIFT_MASS.
+     * Smooth mass mobility multiplier in [~0.04, 1.0]: 1.0 for light objects, drops steeply near limit.
      */
     public static double computeMobilityFactor(double mass) {
-        float load = computeLoadRatio(mass);
+        return computeMobilityFactor(mass, NOMINAL_DISTANCE);
+    }
+
+    public static double computeMobilityFactor(double mass, double distance) {
+        float load = computeLoadRatio(mass, distance);
         return Math.pow(1.0 - load * 0.88, 1.65);
     }
 
     /**
-     * Throw velocity multiplier in [0.08, 1.0]: heavier objects launch significantly slower & shorter.
+     * Direct hold-speed multiplier driven by distance power (~1.49x up close, 1.0x at ~20m, ~0.40x at 125m).
      */
-    public static double computeThrowMultiplier(double mass) {
-        return 0.08 + 0.92 * computeMobilityFactor(mass);
+    public static double computeHoldSpeedMultiplier(double distance) {
+        return Math.pow(computeDistancePower(distance), 0.65);
     }
 
     /**
-     * AoE shockwave push resistance: heavier objects move far less, objects at/above MAX_LIFT_MASS do not budge.
+     * Hold responsiveness factor in [0.35, 1.0]: crisp grip up close, softer/laggier at long range.
+     */
+    public static double computeHoldControlFactor(double distance) {
+        return Mth.clamp(Math.pow(computeNormalizedPower(distance), 0.45), 0.35, 1.0);
+    }
+
+    /**
+     * Throw velocity multiplier: boosted up close (>1.0 for light targets), weakens sharply with distance and mass.
+     */
+    public static double computeThrowMultiplier(double mass) {
+        return computeThrowMultiplier(mass, NOMINAL_DISTANCE);
+    }
+
+    public static double computeThrowMultiplier(double mass, double distance) {
+        double massFactor = 0.08 + 0.92 * computeMobilityFactor(mass, distance);
+        double distScale = Math.pow(computeDistancePower(distance), 0.80);
+        return massFactor * distScale;
+    }
+
+    /**
+     * AoE shockwave push resistance: heavier objects move far less; close range can shove heavier targets.
      */
     public static double computePushMultiplier(double mass) {
-        if (mass >= MAX_LIFT_MASS) {
+        return computePushMultiplier(mass, NOMINAL_DISTANCE);
+    }
+
+    public static double computePushMultiplier(double mass, double distance) {
+        double effectiveMax = getEffectiveMaxLiftMass(distance);
+        if (mass >= effectiveMax) {
             return 0.0;
         }
-        double load = computeLoadRatio(mass);
+        double load = computeLoadRatio(mass, distance);
         double base = 1.0 / (1.0 + Math.max(0.0, mass) / 22.0);
         return base * Math.pow(1.0 - load, 1.4);
+    }
+
+    /**
+     * Radial falloff for the AoE shockwave push: very strong point-blank (~2.75x), decays steeply to 0 outside radius.
+     */
+    public static double computePushFalloff(double distance, double radius) {
+        if (radius <= 0.0 || distance > radius) {
+            return 0.0;
+        }
+        double proximity = 1.0 - Mth.clamp(distance / radius, 0.0, 1.0);
+        return 0.20 + 2.55 * Math.pow(proximity, 1.65);
     }
 
     /**
      * Per-tick energy drain scales up with strain (10k FE/t light -> up to 70k FE/t at max lift mass).
      */
     public static long computeHoldEnergyCost(double mass) {
-        float load = computeLoadRatio(mass);
+        return computeHoldEnergyCost(mass, NOMINAL_DISTANCE);
+    }
+
+    public static long computeHoldEnergyCost(double mass, double distance) {
+        float load = computeLoadRatio(mass, distance);
         return Math.round(10000.0 * (1.0 + load * 6.0));
     }
 
     /**
-     * Throw energy cost scales up with mass (250k FE light -> up to 875k FE at max lift mass).
+     * Throw energy cost scales up with strain (250k FE light -> up to 875k FE at max lift mass).
      */
     public static long computeThrowEnergyCost(double mass) {
-        float load = computeLoadRatio(mass);
+        return computeThrowEnergyCost(mass, NOMINAL_DISTANCE);
+    }
+
+    public static long computeThrowEnergyCost(double mass, double distance) {
+        float load = computeLoadRatio(mass, distance);
         return Math.round(250000.0 * (1.0 + load * 2.5));
     }
 }

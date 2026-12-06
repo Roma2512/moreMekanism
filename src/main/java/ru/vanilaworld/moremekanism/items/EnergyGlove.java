@@ -14,6 +14,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
@@ -60,6 +61,10 @@ public class EnergyGlove extends ItemEnergized {
     @Override
     public Component getName(ItemStack stack) {
         return Component.translatable("item.moremekanism.energy_glove").withColor(0xf485fc);
+    }
+
+    private static Vec3 getEntityCenter(Entity entity) {
+        return entity.position().add(0.0, entity.getBbHeight() * 0.5, 0.0);
     }
 
     public CompoundTag getOrCreateTag(ItemStack stack) {
@@ -188,16 +193,21 @@ public class EnergyGlove extends ItemEnergized {
 
             // Grab Sable SubLevel if hit and closer than any targeted entity
             if (subLevelHit != null && (targetEntity == null || subLevelHit.distance() < entityDist)) {
-                if (EnergyGloveMass.isTooHeavy(subLevelHit.mass())) {
-                    EnergyGloveNetwork.notifyOverload(player, subLevelHit.hitWorldPos(), subLevelHit.mass());
+                double distToCenter = player.getEyePosition().distanceTo(subLevelHit.centerWorldPos());
+                if (EnergyGloveMass.isTooHeavy(subLevelHit.mass(), distToCenter)) {
+                    EnergyGloveNetwork.notifyOverload(
+                            player,
+                            subLevelHit.hitWorldPos(),
+                            subLevelHit.mass(),
+                            EnergyGloveMass.getEffectiveMaxLiftMass(distToCenter)
+                    );
                     return InteractionResultHolder.fail(stack);
                 }
-                double distToCenter = player.getEyePosition().distanceTo(subLevelHit.centerWorldPos());
                 double newDistance = Math.max(MIN_DISTANCE, Math.min(distToCenter, MAX_DISTANCE));
                 tag.putDouble("entityDistance", newDistance);
                 tag.putUUID(EnergyGloveNetwork.GRABBED_SUBLEVEL_TAG, subLevelHit.subLevelId());
                 setTag(stack, tag);
-                float loadRatio = EnergyGloveMass.computeLoadRatio(subLevelHit.mass());
+                float loadRatio = EnergyGloveMass.computeLoadRatio(subLevelHit.mass(), distToCenter);
                 EnergyGloveNetwork.syncGrabState(player, -1, subLevelHit.subLevelId(), hand == InteractionHand.MAIN_HAND, loadRatio);
                 EnergyGloveNetwork.notifyGrabAt(player, subLevelHit.centerWorldPos());
                 return InteractionResultHolder.success(stack);
@@ -205,9 +215,15 @@ public class EnergyGlove extends ItemEnergized {
 
             if (targetEntity != null) {
                 double entityMass = EnergyGloveMass.estimateEntityMass(targetEntity);
-                if (EnergyGloveMass.isTooHeavy(entityMass)) {
-                    Vec3 center = targetEntity.position().add(0.0, targetEntity.getBbHeight() * 0.5, 0.0);
-                    EnergyGloveNetwork.notifyOverload(player, center, entityMass);
+                Vec3 targetCenter = getEntityCenter(targetEntity);
+                double grabDist = player.getEyePosition().distanceTo(targetCenter);
+                if (EnergyGloveMass.isTooHeavy(entityMass, grabDist)) {
+                    EnergyGloveNetwork.notifyOverload(
+                            player,
+                            targetCenter,
+                            entityMass,
+                            EnergyGloveMass.getEffectiveMaxLiftMass(grabDist)
+                    );
                     return InteractionResultHolder.fail(stack);
                 }
 
@@ -228,9 +244,11 @@ public class EnergyGlove extends ItemEnergized {
                     Vec3 targetFeetPos = player.getEyePosition()
                             .add(player.getLookAngle().scale(newDistance))
                             .subtract(0.0, targetPlayer.getBbHeight() * 0.5, 0.0);
-                    double mobility = EnergyGloveMass.computeMobilityFactor(entityMass);
-                    double playerMaxSpeed = Math.min(1.65, MOVE_SPEED * (0.14 + 0.86 * mobility) * 0.60);
-                    float smoothing = (float) (0.30 + 0.35 * mobility);
+                    double mobility = EnergyGloveMass.computeMobilityFactor(entityMass, grabDist);
+                    double speedMult = EnergyGloveMass.computeHoldSpeedMultiplier(grabDist);
+                    double control = EnergyGloveMass.computeHoldControlFactor(grabDist);
+                    double playerMaxSpeed = Math.min(2.2, MOVE_SPEED * (0.14 + 0.86 * mobility) * speedMult * 0.60);
+                    float smoothing = (float) Mth.clamp((0.30 + 0.35 * mobility) * control, 0.15, 0.75);
                     EnergyGloveNetwork.sendPlayerHoldUpdate(
                             player, targetPlayer,
                             targetFeetPos.x, targetFeetPos.y, targetFeetPos.z,
@@ -247,7 +265,7 @@ public class EnergyGlove extends ItemEnergized {
                     }
                 }
 
-                float loadRatio = EnergyGloveMass.computeLoadRatio(entityMass);
+                float loadRatio = EnergyGloveMass.computeLoadRatio(entityMass, grabDist);
                 EnergyGloveNetwork.syncGrabState(player, targetEntity.getId(), null, hand == InteractionHand.MAIN_HAND, loadRatio);
                 EnergyGloveNetwork.notifyGrab(player, targetEntity);
                 return InteractionResultHolder.success(stack);
@@ -262,8 +280,15 @@ public class EnergyGlove extends ItemEnergized {
 
                     if (!state.isAir()) {
                         double blockMass = EnergyGloveMass.estimateBlockMass(level, pos, state);
-                        if (EnergyGloveMass.isTooHeavy(blockMass)) {
-                            EnergyGloveNetwork.notifyOverload(player, Vec3.atCenterOf(pos), blockMass);
+                        Vec3 blockCenter = Vec3.atCenterOf(pos);
+                        double grabDist = player.getEyePosition().distanceTo(blockCenter);
+                        if (EnergyGloveMass.isTooHeavy(blockMass, grabDist)) {
+                            EnergyGloveNetwork.notifyOverload(
+                                    player,
+                                    blockCenter,
+                                    blockMass,
+                                    EnergyGloveMass.getEffectiveMaxLiftMass(grabDist)
+                            );
                             return InteractionResultHolder.fail(stack);
                         }
 
@@ -277,7 +302,7 @@ public class EnergyGlove extends ItemEnergized {
                         tag.putInt("grabbedEntity", fallingBlock.getId());
                         tag.putDouble("entityDistance", newDistance);
                         setTag(stack, tag);
-                        float loadRatio = EnergyGloveMass.computeLoadRatio(blockMass);
+                        float loadRatio = EnergyGloveMass.computeLoadRatio(blockMass, grabDist);
                         EnergyGloveNetwork.syncGrabState(player, fallingBlock.getId(), null, hand == InteractionHand.MAIN_HAND, loadRatio);
                         EnergyGloveNetwork.notifyGrab(player, fallingBlock);
                         return InteractionResultHolder.success(stack);
@@ -428,14 +453,18 @@ public class EnergyGlove extends ItemEnergized {
                         if (hasSubLevel && player.level() instanceof ServerLevel serverLevel) {
                             UUID subLevelId = tag.getUUID(EnergyGloveNetwork.GRABBED_SUBLEVEL_TAG);
                             double subMass = Math.max(0.0, SableGloveCompat.getSubLevelMass(serverLevel, subLevelId));
+                            Vec3 preCenter = SableGloveCompat.getSubLevelWorldCenter(serverLevel, subLevelId, 1.0f);
+                            double throwDist = preCenter != null
+                                    ? player.getEyePosition().distanceTo(preCenter)
+                                    : Math.max(MIN_DISTANCE, tag.getDouble("entityDistance"));
                             tag.remove(EnergyGloveNetwork.GRABBED_SUBLEVEL_TAG);
                             ((EnergyGlove) gloveStack.getItem()).setTag(gloveStack, tag);
                             EnergyGloveNetwork.syncGrabState(player, -1, null, player.getMainHandItem().getItem() instanceof EnergyGlove);
 
                             Vec3 lookVec = player.getLookAngle();
-                            Vec3 center = SableGloveCompat.throwSubLevel(serverLevel, subLevelId, lookVec);
+                            Vec3 center = SableGloveCompat.throwSubLevel(serverLevel, subLevelId, lookVec, player.getEyePosition());
                             if (center != null) {
-                                long throwCost = EnergyGloveMass.computeThrowEnergyCost(subMass);
+                                long throwCost = EnergyGloveMass.computeThrowEnergyCost(subMass, throwDist);
                                 energyContainer.setEnergy(Math.max(0L, Math.round(currentEnergy - throwCost)));
                                 EnergyGloveNetwork.notifyThrowAt(player, center, lookVec);
                             }
@@ -447,7 +476,8 @@ public class EnergyGlove extends ItemEnergized {
 
                         if (entity != null) {
                             double entityMass = EnergyGloveMass.estimateEntityMass(entity);
-                            long throwCost = EnergyGloveMass.computeThrowEnergyCost(entityMass);
+                            double throwDist = player.getEyePosition().distanceTo(getEntityCenter(entity));
+                            long throwCost = EnergyGloveMass.computeThrowEnergyCost(entityMass, throwDist);
                             energyContainer.setEnergy(Math.max(0L, Math.round(currentEnergy - throwCost)));
 
                             tag.remove("grabbedEntity");
@@ -456,11 +486,11 @@ public class EnergyGlove extends ItemEnergized {
                             Vec3 lookVec = player.getLookAngle();
                             EnergyGloveNetwork.syncGrabState(player, -1, player.getMainHandItem().getItem() instanceof EnergyGlove);
                             EnergyGloveNetwork.notifyThrow(player, entity, lookVec);
-                            double throwStrength = 5.0 * EnergyGloveMass.computeThrowMultiplier(entityMass);
+                            double throwStrength = 5.0 * EnergyGloveMass.computeThrowMultiplier(entityMass, throwDist);
 
                             if (entity instanceof ServerPlayer targetPlayer) {
                                 EnergyGloveNetwork.releaseHeldPlayer(player, targetPlayer);
-                                double safePlayerThrow = Math.min(2.8, throwStrength);
+                                double safePlayerThrow = Math.min(4.2, throwStrength * 0.52);
                                 targetPlayer.setDeltaMovement(
                                         lookVec.x * safePlayerThrow,
                                         lookVec.y * safePlayerThrow + 0.15,
@@ -538,6 +568,7 @@ public class EnergyGlove extends ItemEnergized {
 
                         double radius = 5.0;
                         double pushStrength = 4.0;
+                        Vec3 playerOrigin = getEntityCenter(player);
 
                         AABB area = player.getBoundingBox().inflate(radius);
                         List<Entity> entities = player.level().getEntitiesOfClass(
@@ -547,18 +578,31 @@ public class EnergyGlove extends ItemEnergized {
                         );
 
                         for (Entity entity : entities) {
-                            double massMult = EnergyGloveMass.computePushMultiplier(EnergyGloveMass.estimateEntityMass(entity));
+                            Vec3 pushVector = getEntityCenter(entity).subtract(playerOrigin);
+                            double distance = pushVector.length();
+                            if (distance > radius) {
+                                continue;
+                            }
+
+                            double massMult = EnergyGloveMass.computePushMultiplier(
+                                    EnergyGloveMass.estimateEntityMass(entity),
+                                    distance
+                            );
                             if (massMult <= 0.01) {
                                 continue;
                             }
 
-                            Vec3 pushVector = entity.position().subtract(player.position());
-                            double distance = pushVector.length();
-                            if (distance < 0.1) distance = 1.0;
+                            if (distance < 0.1) {
+                                Vec3 look = player.getLookAngle();
+                                pushVector = new Vec3(look.x, 0.0, look.z);
+                                if (pushVector.lengthSqr() < 1.0e-4) {
+                                    pushVector = new Vec3(0.0, 0.0, 1.0);
+                                }
+                            }
                             pushVector = pushVector.normalize();
 
-                            double strengthMultiplier = 1.5 - Math.min(1.0, distance / radius);
-                            double finalStrength = pushStrength * (0.5 + strengthMultiplier) * massMult;
+                            double distanceFalloff = EnergyGloveMass.computePushFalloff(distance, radius);
+                            double finalStrength = pushStrength * distanceFalloff * massMult;
 
                             pushVector = new Vec3(pushVector.x, pushVector.y * 0.3 + 0.5, pushVector.z);
 
@@ -567,6 +611,7 @@ public class EnergyGlove extends ItemEnergized {
                                     pushVector.y * finalStrength,
                                     pushVector.z * finalStrength
                             );
+                            entity.hurtMarked = true;
                             entity.setNoGravity(false);
                         }
 
@@ -729,21 +774,25 @@ public class EnergyGlove extends ItemEnergized {
             if (hasSubLevel && player.level() instanceof ServerLevel serverLevel) {
                 UUID subLevelId = tag.getUUID(EnergyGloveNetwork.GRABBED_SUBLEVEL_TAG);
                 double subMass = SableGloveCompat.getSubLevelMass(serverLevel, subLevelId);
-                if (subMass > EnergyGloveMass.MAX_LIFT_MASS) {
-                    Vec3 center = SableGloveCompat.getSubLevelWorldCenter(serverLevel, subLevelId, 1.0f);
+                Vec3 center = SableGloveCompat.getSubLevelWorldCenter(serverLevel, subLevelId, 1.0f);
+                double actualDist = center != null
+                        ? player.getEyePosition().distanceTo(center)
+                        : Math.max(MIN_DISTANCE, tag.getDouble("entityDistance"));
+
+                if (subMass > 0.0 && EnergyGloveMass.isTooHeavyToHold(subMass, actualDist)) {
                     tag.remove(EnergyGloveNetwork.GRABBED_SUBLEVEL_TAG);
                     glove.setTag(gloveStack, tag);
                     EnergyGloveNetwork.syncGrabState(player, -1, null, player.getMainHandItem().getItem() instanceof EnergyGlove);
                     EnergyGloveNetwork.notifyOverload(
                             player,
                             center != null ? center : player.getEyePosition().add(player.getLookAngle().scale(3.0)),
-                            subMass
+                            subMass,
+                            EnergyGloveMass.getEffectiveMaxLiftMass(actualDist)
                     );
                     return;
                 }
 
                 if (currentEnergy < 1) {
-                    Vec3 center = SableGloveCompat.getSubLevelWorldCenter(serverLevel, subLevelId, 1.0f);
                     tag.remove(EnergyGloveNetwork.GRABBED_SUBLEVEL_TAG);
                     glove.setTag(gloveStack, tag);
                     EnergyGloveNetwork.syncGrabState(player, -1, null, player.getMainHandItem().getItem() instanceof EnergyGlove);
@@ -764,7 +813,7 @@ public class EnergyGlove extends ItemEnergized {
                     return;
                 }
 
-                long holdCost = EnergyGloveMass.computeHoldEnergyCost(Math.max(0.0, subMass));
+                long holdCost = EnergyGloveMass.computeHoldEnergyCost(Math.max(0.0, subMass), actualDist);
                 energyContainer.setEnergy(Math.max(0L, Math.round(currentEnergy - holdCost)));
                 return;
             }
@@ -782,7 +831,9 @@ public class EnergyGlove extends ItemEnergized {
             }
 
             double entityMass = EnergyGloveMass.estimateEntityMass(grabbedEntity);
-            if (EnergyGloveMass.isTooHeavy(entityMass)) {
+            Vec3 entityCenter = getEntityCenter(grabbedEntity);
+            double actualDist = player.getEyePosition().distanceTo(entityCenter);
+            if (EnergyGloveMass.isTooHeavyToHold(entityMass, actualDist)) {
                 if (grabbedEntity instanceof ServerPlayer targetPlayer) {
                     EnergyGloveNetwork.releaseHeldPlayer(player, targetPlayer);
                 } else {
@@ -793,13 +844,14 @@ public class EnergyGlove extends ItemEnergized {
                 EnergyGloveNetwork.syncGrabState(player, -1, player.getMainHandItem().getItem() instanceof EnergyGlove);
                 EnergyGloveNetwork.notifyOverload(
                         player,
-                        grabbedEntity.position().add(0.0, grabbedEntity.getBbHeight() * 0.5, 0.0),
-                        entityMass
+                        entityCenter,
+                        entityMass,
+                        EnergyGloveMass.getEffectiveMaxLiftMass(actualDist)
                 );
                 return;
             }
 
-            if (currentEnergy < 1 || grabbedEntity.distanceTo(player) > GRAB_RANGE){
+            if (currentEnergy < 1 || actualDist > GRAB_RANGE){
                 if (grabbedEntity instanceof ServerPlayer targetPlayer) {
                     EnergyGloveNetwork.releaseHeldPlayer(player, targetPlayer);
                 } else {
@@ -816,7 +868,7 @@ public class EnergyGlove extends ItemEnergized {
                 return;
             }
 
-            long holdCost = EnergyGloveMass.computeHoldEnergyCost(entityMass);
+            long holdCost = EnergyGloveMass.computeHoldEnergyCost(entityMass, actualDist);
             energyContainer.setEnergy(Math.max(0L, Math.round(currentEnergy - holdCost)));
 
             double distance = tag.getDouble("entityDistance");
@@ -825,9 +877,11 @@ public class EnergyGlove extends ItemEnergized {
             Vec3 lookVec = player.getLookAngle();
             Vec3 targetPos = player.getEyePosition().add(lookVec.scale(distance));
 
-            double mobility = EnergyGloveMass.computeMobilityFactor(entityMass);
-            float load = EnergyGloveMass.computeLoadRatio(entityMass);
-            double maxSpeed = MOVE_SPEED * (0.14 + 0.86 * mobility);
+            double mobility = EnergyGloveMass.computeMobilityFactor(entityMass, actualDist);
+            float load = EnergyGloveMass.computeLoadRatio(entityMass, actualDist);
+            double speedMult = EnergyGloveMass.computeHoldSpeedMultiplier(actualDist);
+            double control = EnergyGloveMass.computeHoldControlFactor(actualDist);
+            double maxSpeed = MOVE_SPEED * (0.14 + 0.86 * mobility) * speedMult;
 
             if (grabbedEntity instanceof ServerPlayer targetPlayer) {
                 if (targetPlayer.isPassenger()) {
@@ -840,8 +894,8 @@ public class EnergyGlove extends ItemEnergized {
                 targetPlayer.setNoGravity(true);
 
                 Vec3 targetFeetPos = targetPos.subtract(0.0, targetPlayer.getBbHeight() * 0.5, 0.0);
-                double playerMaxSpeed = Math.min(1.65, maxSpeed * 0.60);
-                float smoothing = (float) (0.30 + 0.35 * mobility);
+                double playerMaxSpeed = Math.min(2.2, maxSpeed * 0.60);
+                float smoothing = (float) Mth.clamp((0.30 + 0.35 * mobility) * control, 0.15, 0.75);
 
                 if (targetPlayer.connection != null) {
                     EnergyGloveNetwork.sendPlayerHoldUpdate(
@@ -866,7 +920,7 @@ public class EnergyGlove extends ItemEnergized {
             if (moveVector.length() > maxSpeed)
                 moveVector = moveVector.normalize().scale(maxSpeed);
 
-            double lerpFactor = 0.20 + 0.80 * mobility;
+            double lerpFactor = Mth.clamp((0.20 + 0.80 * mobility) * control, 0.12, 0.96);
             Vec3 nextVel = grabbedEntity.getDeltaMovement().lerp(moveVector, lerpFactor);
             if (load > 0.78f) {
                 nextVel = nextVel.add(0.0, -(load - 0.78) * 0.18, 0.0);

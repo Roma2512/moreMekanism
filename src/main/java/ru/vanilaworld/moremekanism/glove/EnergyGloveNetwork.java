@@ -163,6 +163,10 @@ public final class EnergyGloveNetwork {
     }
 
     public static void notifyOverload(Player player, Vec3 targetPos, double mass) {
+        notifyOverload(player, targetPos, mass, EnergyGloveMass.MAX_LIFT_MASS);
+    }
+
+    public static void notifyOverload(Player player, Vec3 targetPos, double mass, double effectiveMaxMass) {
         if (player.level().isClientSide()) {
             return;
         }
@@ -170,7 +174,7 @@ public final class EnergyGloveNetwork {
                 Component.translatable(
                         "glove.moremekanism.too_heavy",
                         Math.round(mass),
-                        Math.round(EnergyGloveMass.MAX_LIFT_MASS)
+                        Math.round(effectiveMaxMass)
                 ).withColor(0xFF5A4A),
                 true
         );
@@ -280,14 +284,18 @@ public final class EnergyGloveNetwork {
         if (subLevelId != null && player.level() instanceof ServerLevel serverLevel) {
             double mass = SableGloveCompat.getSubLevelMass(serverLevel, subLevelId);
             if (mass >= 0.0) {
-                return EnergyGloveMass.computeLoadRatio(mass);
+                Vec3 center = SableGloveCompat.getSubLevelWorldCenter(serverLevel, subLevelId, 1.0f);
+                double dist = center != null ? player.getEyePosition().distanceTo(center) : 1.0;
+                return EnergyGloveMass.computeLoadRatio(mass, dist);
             }
             return 0.0f;
         }
         if (entityId > 0) {
             Entity entity = player.level().getEntity(entityId);
             if (entity != null) {
-                return EnergyGloveMass.computeLoadRatio(EnergyGloveMass.estimateEntityMass(entity));
+                Vec3 center = entity.position().add(0.0, entity.getBbHeight() * 0.5, 0.0);
+                double dist = player.getEyePosition().distanceTo(center);
+                return EnergyGloveMass.computeLoadRatio(EnergyGloveMass.estimateEntityMass(entity), dist);
             }
         }
         return 0.0f;

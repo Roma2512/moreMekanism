@@ -15,6 +15,7 @@ import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -133,12 +134,12 @@ final class SableGloveCompatImpl {
         }
 
         double mass = readAccessMass(subLevel);
-        if (EnergyGloveMass.isTooHeavy(mass)) {
+        Vec3 currentCenter = computeSubLevelWorldCenter(subLevel, 1.0f);
+        double actualDist = currentCenter.distanceTo(playerEyePos);
+        if (actualDist > maxRange) {
             return false;
         }
-
-        Vec3 currentCenter = computeSubLevelWorldCenter(subLevel, 1.0f);
-        if (currentCenter.distanceTo(playerEyePos) > maxRange) {
+        if (EnergyGloveMass.isTooHeavyToHold(mass, actualDist)) {
             return false;
         }
 
@@ -147,14 +148,16 @@ final class SableGloveCompatImpl {
             return false;
         }
 
-        float load = EnergyGloveMass.computeLoadRatio(mass);
-        double mobility = EnergyGloveMass.computeMobilityFactor(mass);
+        float load = EnergyGloveMass.computeLoadRatio(mass, actualDist);
+        double mobility = EnergyGloveMass.computeMobilityFactor(mass, actualDist);
+        double speedMult = EnergyGloveMass.computeHoldSpeedMultiplier(actualDist);
+        double control = EnergyGloveMass.computeHoldControlFactor(actualDist);
 
-        // Heavier SubLevels pull more slowly, lag behind aim, and carry strong inertia
-        double maxSpeed = 2.2 + (HOLD_MAX_SPEED - 2.2) * mobility;
-        double springGain = 1.25 + (HOLD_SPRING_GAIN - 1.25) * mobility;
-        double responsiveness = 0.22 + 0.63 * mobility;
-        double angularDamp = -(0.12 + 0.33 * mobility);
+        // Close range delivers crisp, high-power pulls; heavier or more distant SubLevels lag & weaken
+        double maxSpeed = (2.2 + (HOLD_MAX_SPEED - 2.2) * mobility) * speedMult;
+        double springGain = (1.25 + (HOLD_SPRING_GAIN - 1.25) * mobility) * speedMult;
+        double responsiveness = Mth.clamp((0.22 + 0.63 * mobility) * control, 0.12, 0.90);
+        double angularDamp = -Mth.clamp((0.12 + 0.33 * mobility) * control, 0.08, 0.55);
 
         Vector3d error = new Vector3d(
                 targetWorldPos.x - currentCenter.x,
@@ -186,14 +189,16 @@ final class SableGloveCompatImpl {
     }
 
     @Nullable
-    static Vec3 throwSubLevel(ServerLevel level, UUID subLevelId, Vec3 lookVec) {
+    static Vec3 throwSubLevel(ServerLevel level, UUID subLevelId, Vec3 lookVec, Vec3 playerEyePos) {
         ServerSubLevel subLevel = getServerSubLevel(level, subLevelId);
         if (subLevel == null || subLevel.isRemoved()) {
             return null;
         }
 
         double mass = readAccessMass(subLevel);
-        if (EnergyGloveMass.isTooHeavy(mass)) {
+        Vec3 center = computeSubLevelWorldCenter(subLevel, 1.0f);
+        double actualDist = center.distanceTo(playerEyePos);
+        if (EnergyGloveMass.isTooHeavyToHold(mass, actualDist)) {
             return null;
         }
 
@@ -202,9 +207,8 @@ final class SableGloveCompatImpl {
             return null;
         }
 
-        double throwMult = EnergyGloveMass.computeThrowMultiplier(mass);
+        double throwMult = EnergyGloveMass.computeThrowMultiplier(mass, actualDist);
 
-        Vec3 center = computeSubLevelWorldCenter(subLevel, 1.0f);
         Vector3d curLin = handle.getLinearVelocity(new Vector3d());
         Vector3d throwVel = new Vector3d(lookVec.x, lookVec.y, lookVec.z).normalize().mul(THROW_SPEED * throwMult);
         Vector3d linDelta = throwVel.sub(curLin);
@@ -232,8 +236,7 @@ final class SableGloveCompatImpl {
             }
 
             double mass = readAccessMass(serverSub);
-            double massMult = EnergyGloveMass.computePushMultiplier(mass);
-            if (massMult <= 0.005) {
+            if (mass >= EnergyGloveMass.getEffectiveMaxLiftMass(0.0)) {
                 continue;
             }
 
@@ -245,6 +248,11 @@ final class SableGloveCompatImpl {
             }
             double realDist = playerOrigin.distanceTo(closestBlockWorld);
             if (realDist > radius) {
+                continue;
+            }
+
+            double massMult = EnergyGloveMass.computePushMultiplier(mass, realDist);
+            if (massMult <= 0.005) {
                 continue;
             }
 
@@ -264,9 +272,9 @@ final class SableGloveCompatImpl {
             }
             pushVec = pushVec.normalize();
 
-            float load = EnergyGloveMass.computeLoadRatio(mass);
-            double strengthMultiplier = 1.5 - Math.min(1.0, realDist / radius);
-            double finalSpeed = pushStrength * 3.4 * (0.5 + strengthMultiplier) * massMult;
+            float load = EnergyGloveMass.computeLoadRatio(mass, realDist);
+            double distanceFalloff = EnergyGloveMass.computePushFalloff(realDist, radius);
+            double finalSpeed = pushStrength * 3.4 * distanceFalloff * massMult;
             // Heavy contraptions do not launch skyward; vertical lift fades out smoothly with mass
             double verticalLift = 0.36 * (1.0 - load) * (1.0 - load);
 

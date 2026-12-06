@@ -16,9 +16,11 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -27,6 +29,8 @@ import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import org.joml.Matrix4f;
 import ru.vanilaworld.moremekanism.Moremekanism;
 import ru.vanilaworld.moremekanism.glove.EnergyGloveClientState;
+import ru.vanilaworld.moremekanism.glove.EnergyGloveMass;
+import ru.vanilaworld.moremekanism.glove.SableGloveCompat;
 import ru.vanilaworld.moremekanism.items.EnergyGlove;
 
 import java.util.Locale;
@@ -174,13 +178,14 @@ public final class EnergyGloveHudOverlay {
         RenderSystem.depthMask(true);
         RenderSystem.enableDepthTest();
 
-        // Compact distance & mass-load readout right below crosshair lock brackets while holding
+        // Compact distance, power output & mass-load readout right below crosshair lock brackets while holding
         if (holding && mc.options.getCameraType().isFirstPerson()) {
-            double dist = readHeldDistance(player);
+            double dist = resolveHeldDistance(mc, player, state, partialTick);
             if (dist > 0.0) {
+                int powerPct = (int) Math.round(EnergyGloveMass.computeNormalizedPower(dist) * 100.0);
                 String label = strain > 0.08f
-                        ? String.format(Locale.ROOT, "%.1fm · %d%%", dist, Math.round(strain * 100.0f))
-                        : String.format(Locale.ROOT, "%.1fm", dist);
+                        ? String.format(Locale.ROOT, "%.1fm · ⚡%d%% · !%d%%", dist, powerPct, Math.round(strain * 100.0f))
+                        : String.format(Locale.ROOT, "%.1fm · ⚡%d%%", dist, powerPct);
                 int textW = mc.font.width(label);
                 int tx = (int) (w * 0.5f - textW * 0.5f);
                 int ty = (int) (h * 0.5f + 16.0f);
@@ -192,6 +197,30 @@ public final class EnergyGloveHudOverlay {
                 guiGraphics.drawString(mc.font, label, tx, ty, argb, true);
             }
         }
+    }
+
+    private static double resolveHeldDistance(Minecraft mc, Player player,
+                                              EnergyGloveClientState.PlayerGloveState state, float partialTick) {
+        if (mc.level != null) {
+            Vec3 eyePos = player.getEyePosition(partialTick);
+            if (state.grabbedEntityId > 0) {
+                Entity target = mc.level.getEntity(state.grabbedEntityId);
+                if (target != null && target.isAlive()) {
+                    Vec3 center = new Vec3(
+                            Mth.lerp(partialTick, target.xo, target.getX()),
+                            Mth.lerp(partialTick, target.yo, target.getY()) + target.getBbHeight() * 0.5,
+                            Mth.lerp(partialTick, target.zo, target.getZ())
+                    );
+                    return eyePos.distanceTo(center);
+                }
+            } else if (state.grabbedSubLevelId != null) {
+                Vec3 center = SableGloveCompat.getSubLevelWorldCenter(mc.level, state.grabbedSubLevelId, partialTick);
+                if (center != null) {
+                    return eyePos.distanceTo(center);
+                }
+            }
+        }
+        return readHeldDistance(player);
     }
 
     private static double readHeldDistance(Player player) {

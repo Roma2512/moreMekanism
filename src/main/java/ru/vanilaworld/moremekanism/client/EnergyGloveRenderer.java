@@ -18,6 +18,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 import ru.vanilaworld.moremekanism.Moremekanism;
 import ru.vanilaworld.moremekanism.glove.EnergyGloveClientState;
+import ru.vanilaworld.moremekanism.glove.EnergyGloveMass;
 import ru.vanilaworld.moremekanism.glove.SableGloveCompat;
 
 import java.util.ArrayList;
@@ -256,7 +257,10 @@ public final class EnergyGloveRenderer {
         }
 
         Matrix4f mat = poseStack.last().pose();
-        float alphaScale = Mth.clamp(lock * 1.15f, 0.0f, 1.0f);
+        float normPower = (float) EnergyGloveMass.computeNormalizedPower(dist);
+        float powerWidthScale = 0.68f + 0.44f * normPower;
+        float powerAlphaScale = 0.62f + 0.38f * normPower;
+        float alphaScale = Mth.clamp(lock * 1.15f, 0.0f, 1.0f) * powerAlphaScale;
         float flowDir = scrollPulse > 0.05f ? scrollDir : 1.0f;
         float uTiles = Math.max(2.0f, (float) (dist * 0.85));
         float uScroll = -time * (1.45f + strain * 1.35f) * flowDir;
@@ -317,7 +321,7 @@ public final class EnergyGloveRenderer {
             float u0 = t0 * uTiles + uScroll;
             float u1 = t1 * uTiles + uScroll;
 
-            float beamW = 0.105f + scrollPulse * 0.04f + strain * 0.025f;
+            float beamW = (0.105f + scrollPulse * 0.04f + strain * 0.025f) * powerWidthScale;
             float beamA0 = Mth.clamp((0.82f + scrollPulse * 0.25f) * alphaScale * endFade0, 0.0f, 0.98f);
             float beamA1 = Mth.clamp((0.82f + scrollPulse * 0.25f) * alphaScale * endFade1, 0.0f, 0.98f);
 
@@ -347,7 +351,7 @@ public final class EnergyGloveRenderer {
                 float sb = (h == 0) ? priB : secB;
                 float sa0 = Mth.clamp(0.68f * alphaScale * endFade0, 0.0f, 0.92f);
                 float sa1 = Mth.clamp(0.68f * alphaScale * endFade1, 0.0f, 0.92f);
-                float sw = 0.036f;
+                float sw = 0.036f * powerWidthScale;
 
                 emitTexturedBeamRibbon(bandBuf, mat, hx0, hy0, hz0, hx1, hy1, hz1, ux * sw, uy * sw, uz * sw, sr, sg, sb, sa0, sr, sg, sb, sa1, u0 * 1.2f, u1 * 1.2f);
                 emitTexturedBeamRibbon(bandBuf, mat, hx0, hy0, hz0, hx1, hy1, hz1, vx * sw, vy * sw, vz * sw, sr, sg, sb, sa0, sr, sg, sb, sa1, u0 * 1.2f, u1 * 1.2f);
